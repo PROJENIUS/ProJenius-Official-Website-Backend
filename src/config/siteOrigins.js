@@ -1,6 +1,8 @@
 export const DEFAULT_PUBLIC_SITE_ORIGIN = "https://pro-jenius-official-website-fronten.vercel.app";
 export const DEFAULT_ADMIN_SITE_ORIGIN = "https://pro-jenius-admin-website-frontend.vercel.app";
 export const DEFAULT_PUBLIC_API_ORIGIN = "https://projenius-official-website-backend.onrender.com";
+/* The live domain, always allowed so moving the website to it never breaks the forms. */
+export const PRODUCTION_SITE_ORIGINS = ["https://projenius.in", "https://www.projenius.in"];
 
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 
@@ -37,6 +39,7 @@ export function getAllowedOrigins() {
   return [...new Set([
     DEFAULT_ADMIN_SITE_ORIGIN,
     DEFAULT_PUBLIC_SITE_ORIGIN,
+    ...PRODUCTION_SITE_ORIGINS,
     getAdminSiteOrigin(),
     getPublicSiteOrigin(),
     ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173", "http://localhost:5174"]),

@@ -22,6 +22,7 @@ const VALID_MOTIVATION =
 
 const validEnquiryFields = {
   startup: { stage: "Prototype", support: ["IoT"] },
+  incubation: { stage: "Prototype", support: ["Workspace / seat"] },
   development: {
     build: ["Website / Web Application"],
     product: "New Product",
@@ -257,7 +258,7 @@ after(async () => {
 });
 
 test("Contact API uses isolated persistence and deterministic notification stubs", async (t) => {
-  await t.test("persists all seven enquiry choices and returns each saved reference", async () => {
+  await t.test("persists each enquiry choice and returns its saved reference", async () => {
     for (const enquiryType of Object.keys(validEnquiryFields)) {
       const payload = makePayload(enquiryType);
       const resume = enquiryType === "career"
@@ -271,7 +272,7 @@ test("Contact API uses isolated persistence and deterministic notification stubs
 
       assert.equal(response.status, 201, `${enquiryType} should be accepted`);
       assert.equal(body.success, true);
-      assert.match(body.data.referenceNumber, /^PJ-(?:ENQ|JOB)-\d{8}-[A-F0-9]{8}$/);
+      assert.match(body.data.referenceNumber, new RegExp(`^PJ-${enquiryType === "incubation" ? "INC" : enquiryType === "career" ? "JOB" : "ENQ"}-\\d{8}-[A-F0-9]{8}$`));
 
       const Model = enquiryType === "career" ? JobApplication : Enquiry;
       const record = await Model.findOne({ referenceNumber: body.data.referenceNumber }).lean();

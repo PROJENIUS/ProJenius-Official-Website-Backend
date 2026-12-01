@@ -49,8 +49,8 @@ export const PERMISSIONS = Object.freeze([
   "home:hero:edit",
   "pages:heroes:view",
   "pages:heroes:edit",
-  "careers:openings:view",
-  "careers:openings:edit",
+  "reviews:learner:view",
+  "reviews:learner:edit",
 ]);
 
 // New regular administrators can work with existing contact operations. The

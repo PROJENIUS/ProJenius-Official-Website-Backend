@@ -13,7 +13,7 @@
 ========================================================= */
 
 const COMPANY = "ProJenius Innovation Technology Private Limited";
-const ADDRESS = "Plot No 3, Erikarai Street, Velmurugan Nagar, Namachivaya Nagar, Madurai, Tamil Nadu 625003, India";
+const ADDRESS = "Plot No 3, Erikarai Street, Velmurugan Nagar, Namachivaya Nagar, Madurai, Tamil Nadu 625016, India";
 const CONTACT = "teamprojenius@gmail.com or +91 89254 50473";
 
 export const LEGAL_DEFAULTS_EFFECTIVE_AT = "2026-11-27T10:00:00+05:30";

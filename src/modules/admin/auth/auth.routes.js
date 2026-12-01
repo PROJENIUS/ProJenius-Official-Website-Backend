@@ -29,6 +29,8 @@ const router = Router();
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  // Only failed attempts count: guessing is stopped, normal sign-ins never lock anyone out.
+  skipSuccessfulRequests: true,
   keyGenerator: (req) => `${ipKeyGenerator(req.ip || "")}|${String(req.body?.email || "").trim().toLowerCase().slice(0, 254)}`,
   standardHeaders: "draft-8",
   legacyHeaders: false,

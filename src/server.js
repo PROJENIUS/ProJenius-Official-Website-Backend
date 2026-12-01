@@ -16,6 +16,7 @@ import { startCoursePublicationScheduler, stopCoursePublicationScheduler } from 
 import { startCourseNotificationWorker, stopCourseNotificationWorker } from "./modules/courses/courseNotificationQueue.service.js";
 import { startPublishingWorker, stopPublishingWorker } from "./modules/publishing/publishing.service.js";
 import { startKeepAliveScheduler, stopKeepAliveScheduler } from "./modules/keepalive/keepAlive.service.js";
+import { startSelfPing, stopSelfPing } from "./modules/keepalive/selfPing.service.js";
 
 // SECTION: ENVIRONMENT VALIDATION
 function validateEnvironment() {
@@ -68,6 +69,7 @@ async function startServer() {
     startCourseNotificationWorker();
     startPublishingWorker();
     startKeepAliveScheduler();
+    startSelfPing();
 
     server = app.listen(port, () => {
       console.log(`ProJenius API listening on port ${port}`);
@@ -91,6 +93,7 @@ async function startServer() {
       stopCoursePublicationScheduler();
       stopPublishingWorker();
       stopKeepAliveScheduler();
+      stopSelfPing();
 
       console.log(`Received ${signal}. Starting shutdown.`);
 

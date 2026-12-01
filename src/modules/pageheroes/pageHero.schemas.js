@@ -146,7 +146,6 @@ export const PAGE_HERO_SCHEMAS = Object.freeze([
     path: "/news-insights",
     fields: [...navyCopy(22, 26)],
   },
-  { key: "join-our-team", label: "Join Our Team", path: "/join-our-team", fields: cinematic },
 ]);
 
 export const PAGE_HERO_KEYS = Object.freeze(PAGE_HERO_SCHEMAS.map((schema) => schema.key));

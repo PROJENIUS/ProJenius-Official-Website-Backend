@@ -176,7 +176,8 @@ function startBackgroundNotifications(options) {
 
 export async function createEnquiry(payload, file) {
   await persistUpload(file);
-  const enquiry = await saveWithUniqueReference(Enquiry, "PJ-ENQ", {
+  const referencePrefix = payload.enquiryType === "incubation" ? "PJ-INC" : "PJ-ENQ";
+  const enquiry = await saveWithUniqueReference(Enquiry, referencePrefix, {
     enquiryType: payload.enquiryType,
     sourcePage: payload.sourcePage,
     answers: payload.answers,

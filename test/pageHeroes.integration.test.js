@@ -145,7 +145,7 @@ test("page heroes: schema-checked saves, WebP images, conflicts and reset", asyn
   const viewer = await createAdmin("admin", ["pages:heroes:view"]);
   const editor = await createAdmin("admin", ["pages:heroes:view", "pages:heroes:edit"]);
   const list = await (await fetch(`${api}/api/page-heroes/admin`, { headers: { Cookie: viewer.cookie } })).json();
-  assert.deepEqual(list.items.map((item) => item.key), ["about", "software-development", "pcb-design-fabrication", "courses", "career-guidance", "workshops", "products", "news-insights", "join-our-team"]);
+  assert.deepEqual(list.items.map((item) => item.key), ["about", "software-development", "pcb-design-fabrication", "courses", "career-guidance", "workshops", "products", "news-insights"]);
   const start = await (await fetch(`${api}/api/page-heroes/admin/about`, { headers: { Cookie: viewer.cookie } })).json();
   assert.equal(start.item.revision, 0);
   assert.ok(start.schema.fields.some((field) => field.name === "cards" && field.count.min === 5));

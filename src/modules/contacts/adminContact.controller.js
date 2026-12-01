@@ -143,6 +143,7 @@ export async function listEnquiries(req, res, next) {
         typeof req.query.type !== "string" ||
         ![
           "startup",
+          "incubation",
           "development",
           "workshop",
           "course",

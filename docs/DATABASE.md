@@ -13,11 +13,10 @@ website or admin panel owns it. Uploaded images are stored in GridFS
 | Admin | `admin_audit_events` | Every sign-in and admin change | Admin → Users & Activity |
 | Admin | `sessions` | Signed-in admin sessions (connect-mongo) | Admin panel |
 | Website | `website_home_hero` | Home page hero slides | Home → Admin → Page Heroes → Home |
-| Website | `website_page_heroes` | Hero content of other pages, one document per page | About, Software, PCB, Courses, Career Guidance, Workshops, Products, News, Join Our Team |
+| Website | `website_page_heroes` | Hero content of other pages, one document per page | About, Software, PCB, Courses, Career Guidance, Workshops, Products, News |
 | Website | `website_legal_documents` | Terms, Privacy Policy, Cookie Policy, Live Training Refund Policy | Footer legal pages → Admin → Legal pages |
-| Enquiries | `enquiries` | Contact-form enquiries with attachments | Contact → Admin → Enquiries |
-| Careers | `careers_job_openings` | Job openings (draft / open / closed) | Join Our Team → Admin → Job Openings |
-| Careers | `careers_job_applications` | Job applications with resumes | Join Our Team → Apply → Admin → Enquiries → Career applications |
+| Enquiries | `enquiries` | Contact enquiries and incubation applications, including submitted answers, unique reference, status, email delivery status and optional attachments | Contact / Incubation application → Admin → Enquiries |
+| Careers | `careers_job_applications` | Career applications and resumes submitted through Contact → Join Our Team | Contact → Admin → Enquiries → Career applications |
 | Courses | `courses` | Courses, batches, prices, cover images | Courses → Admin → Courses |
 | Courses | `course_enrollments`, `course_payments`, `course_receipts`, `course_refunds` | Registrations, Razorpay payments, receipts, refunds | Course checkout → Admin → Courses |
 | Courses | `course_policies`, `course_common_faqs`, `course_audit_logs`, `course_notification_jobs`, `course_webhook_events` | Older checkout policy, shared FAQs, change log, email queue, Razorpay webhooks | Admin → Courses |

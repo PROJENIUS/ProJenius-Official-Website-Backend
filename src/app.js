@@ -14,7 +14,7 @@ import MongoStore from "connect-mongo";
 import multer from "multer";
 import mongoose from "mongoose";
 import { DATABASE_NAME } from "./config/database.js";
-import { getAllowedOrigins } from "./config/siteOrigins.js";
+import { getAllowedOrigins, getPublicApiOrigin } from "./config/siteOrigins.js";
 import { razorpayWebhook } from "./modules/courses/courses.controller.js";
 
 import { registerApiRoutes } from "./routes/index.js";
@@ -37,7 +37,8 @@ if (trustProxy > 0) app.set("trust proxy", trustProxy);
 if (process.env.NODE_ENV === "production") {
   app.use((req, res, next) => {
     if (req.secure || req.get("x-forwarded-proto") !== "http") return next();
-    return res.redirect(308, `https://${req.get("host")}${req.originalUrl}`);
+    // The configured address, never the request's Host header (no host-header redirects).
+    return res.redirect(308, `${getPublicApiOrigin()}${req.originalUrl}`);
   });
 }
 
@@ -213,9 +214,17 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  if (error.status === 400 || error.status === 413) {
-    return res.status(error.status).json({
-      error: error.message,
+  /* Body-parser errors: a plain message, never the parser's internals. */
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "The request body is not valid JSON." });
+  }
+  if (error.type === "entity.too.large" || error.status === 413) {
+    return res.status(413).json({ error: "The request is too large." });
+  }
+
+  if (error.status === 400) {
+    return res.status(400).json({
+      error: error.expose === false ? "The request is invalid." : error.message,
     });
   }
 

@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { getAdminSiteOrigin, getPublicApiOrigin, getPublicSiteOrigin } from "../../config/siteOrigins.js";
+import { COMPANY } from "../../config/company.js";
 
 const BRAND = "#0A347F";
 const ACCENT = "#08B8D0";
@@ -61,16 +62,34 @@ function readableLabel(key) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+/* "Hello KARTHICK GANESH," — the person's name in capitals, nothing else. */
+export function greetingFor(name) {
+  const clean = String(name || "").replace(/\s+/g, " ").trim();
+  return clean ? `Hello ${clean.toUpperCase()},` : "Hello,";
+}
+
+/* Admin emails show only who it is and how to call them; the attached PDF
+   has every detail. */
+function contactRows(answers = {}) {
+  const name = displayValue(answers.name || answers.fullName || answers.applicantName);
+  const phone = displayValue(answers.phone || answers.mobile);
+  return [{ label: "Name", value: name }, { label: "Phone", value: phone }].filter((row) => row.value);
+}
+
+/* Centred company footer used by every email. */
+const companyFooterHtml = () => `<tr><td align="center" style="padding:18px 30px;border-top:1px solid #e8eef5;color:#64748b;font-size:11.5px;line-height:1.7;text-align:center;">
+  <div style="color:${BRAND};font-weight:700;letter-spacing:1px;">${escapeHtml(COMPANY.tagline.replace(/\s+\|\s+/g, "  |  "))}</div>
+  <div>${escapeHtml(COMPANY.name)}</div>
+  <div>${escapeHtml(COMPANY.address)}</div>
+  <div><a href="${COMPANY.websiteUrl}" style="color:${BRAND};text-decoration:none;font-weight:700;">${COMPANY.website}</a> &nbsp;•&nbsp; <a href="tel:${COMPANY.phoneTel}" style="color:${BRAND};text-decoration:none;">${escapeHtml(COMPANY.phoneDisplay)}</a> &nbsp;•&nbsp; <a href="mailto:${COMPANY.email}" style="color:${BRAND};text-decoration:none;">${COMPANY.email}</a></div>
+</td></tr>`;
+
 function getCategory(enquiryType, isJobApplication) {
   if (isJobApplication) return "Career Application";
+  if (enquiryType === "incubation") return "Incubation Application";
   return readableLabel(enquiryType || "Enquiry");
 }
 
-function renderAnswerRows(answers = {}) {
-  return Object.entries(answers)
-    .filter(([key, value]) => !/password|secret|token|resume|attachment/i.test(key) && displayValue(value))
-    .map(([key, value]) => ({ label: readableLabel(key), value: displayValue(value) }));
-}
 
 function renderSummaryHtml(rows) {
   return rows.map(({ label, value }) => `
@@ -80,13 +99,12 @@ function renderSummaryHtml(rows) {
     </tr>`).join("");
 }
 
-function createEmailHtml({ eyebrow, title, greeting, paragraphs, referenceNumber, rows, customer }) {
-  const publicSite = getPublicSiteOrigin();
-  const detailBlock = customer ? "" : `
-    <h2 style="margin:28px 0 8px;color:${BRAND};font-size:16px;">Submission summary</h2>
+function createEmailHtml({ eyebrow, title, greeting, paragraphs, referenceNumber, rows, customer, adminHref }) {
+  const detailBlock = customer || !rows.length ? "" : `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">${renderSummaryHtml(rows)}</table>`;
+  const adminLink = adminHref ? `<p style="margin:22px 0 0;"><a href="${escapeHtml(adminHref)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:${BRAND};color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">Open Admin Enquiries</a></p>` : "";
 
-  return `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#f2f6fb;font-family:Arial,Helvetica,sans-serif;color:#202938;">
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;padding:24px 12px;background:#f2f6fb;font-family:Arial,Helvetica,sans-serif;color:#202938;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(title)} · ${escapeHtml(referenceNumber)}</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
       <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;border:1px solid #e1e8f0;border-radius:14px;background:#ffffff;overflow:hidden;">
@@ -104,10 +122,11 @@ function createEmailHtml({ eyebrow, title, greeting, paragraphs, referenceNumber
             <div style="margin-top:6px;color:${BRAND};font-size:19px;font-weight:700;letter-spacing:.5px;">${escapeHtml(referenceNumber)}</div>
           </div>
           ${detailBlock}
+          ${adminLink}
           <p style="margin:24px 0 0;color:#64748b;font-size:13px;line-height:1.7;">${customer ? "Your submission receipt is attached as a PDF. Please keep this reference number for future communication." : "The saved record and attached PDF receipt are available to the authorized admin team."}</p>
-          <p style="margin:20px 0 0;font-size:14px;line-height:1.7;">Regards,<br><strong>ProJenius Team</strong><br><a href="${escapeHtml(publicSite)}" style="color:${BRAND};text-decoration:none;">Visit ProJenius</a></p>
+          <p style="margin:20px 0 0;font-size:14px;line-height:1.7;">Regards,<br><strong>ProJenius Team</strong><br><a href="${COMPANY.websiteUrl}" style="color:${BRAND};text-decoration:none;">${COMPANY.website}</a></p>
         </td></tr>
-        <tr><td style="padding:16px 30px;border-top:1px solid #e8eef5;color:#64748b;font-size:11px;line-height:1.6;">ProJenius Innovation Technology Private Limited<br>Madurai, Tamil Nadu</td></tr>
+        ${companyFooterHtml()}
       </table>
     </td></tr></table>
   </body></html>`;
@@ -132,7 +151,7 @@ export function createSubmissionEmailMessages({
   fromEmail = process.env.GMAIL_USER || "notifications@projenius.in",
 }) {
   const category = getCategory(enquiryType, isJobApplication);
-  const rows = renderAnswerRows(answers);
+  const rows = contactRows(answers);
   const dateLabel = createdAt
     ? new Date(createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })
     : "Not available";
@@ -141,27 +160,29 @@ export function createSubmissionEmailMessages({
     content: pdfBuffer,
     contentType: "application/pdf",
   }];
+  const submittedItem = enquiryType === "incubation" ? "incubation application" : "enquiry";
+  const confirmation = `Your ${submittedItem} has been submitted successfully. Our team will contact you soon.`;
 
   const customerMessage = {
     from: `"ProJenius" <${fromEmail}>`,
     to: customerEmail,
     replyTo: adminEmail,
-    subject: `ProJenius submission received — ${referenceNumber}`,
+    subject: `We received your ${/application$/i.test(category) ? category : `${category} enquiry`} — ${referenceNumber}`,
     text: [
-      `Hello ${customerName || "there"},`,
+      greetingFor(customerName),
       "",
-      "Your enquiry has been submitted successfully. Our team will contact you soon.",
+      confirmation,
       `Category: ${category}`,
       `Reference number: ${referenceNumber}`,
       "Your submission receipt is attached as a PDF.",
-      `Regards, ProJenius Team — ${getPublicSiteOrigin()}`,
+      `Regards, ProJenius Team — ${COMPANY.website}`,
     ].join("\n"),
     html: createEmailHtml({
       eyebrow: "SUBMISSION CONFIRMATION",
       title: "We have received your submission",
-      greeting: `Hello ${customerName || "there"},`,
+      greeting: greetingFor(customerName),
       paragraphs: [
-        "Your enquiry has been submitted successfully. Our team will contact you soon.",
+        confirmation,
         `We have recorded your ${category.toLowerCase()} submission.`,
       ],
       referenceNumber,
@@ -182,16 +203,18 @@ export function createSubmissionEmailMessages({
       `Reference number: ${referenceNumber}`,
       `Submitted: ${dateLabel}`,
       ...rows.map(({ label, value }) => `${label}: ${value}`),
-      "The PDF receipt is attached. Review the complete record in the admin dashboard.",
+      "Every detail is in the attached PDF and in the admin panel.",
+      `Admin panel: ${adminPanelUrl(referenceNumber)}`,
     ].join("\n\n"),
     html: createEmailHtml({
       eyebrow: "ADMINISTRATOR NOTIFICATION",
       title: "A new submission has been saved",
-      greeting: "A new submission is ready for review in the admin dashboard.",
+      greeting: "A new submission is ready for review. Every detail is in the attached PDF.",
       paragraphs: [`Category: ${category}`, `Submitted: ${dateLabel}`],
       referenceNumber,
       rows,
       customer: false,
+      adminHref: adminPanelUrl(referenceNumber),
     }),
     attachments,
   };
@@ -240,9 +263,18 @@ export async function sendSubmissionEmails(details, channels = { customer: true,
 
 const DEFAULT_ADMIN_PANEL_URL = `${getAdminSiteOrigin()}/`;
 
-function adminPanelUrl() {
-  const configured = (process.env.ADMIN_PANEL_URL || "").trim();
-  try { return new URL(configured || DEFAULT_ADMIN_PANEL_URL).href; } catch { return DEFAULT_ADMIN_PANEL_URL; }
+/* Admin panel link. With a reference it opens that page with the reference
+   searched (the admin panel reads ?search once, see projenius-admin
+   utils/deepLink.js): /enquiries, /courses or /career-guidance. */
+function adminPanelUrl(referenceNumber, page = "/enquiries") {
+  let url;
+  try { url = new URL((process.env.ADMIN_PANEL_URL || "").trim() || DEFAULT_ADMIN_PANEL_URL); }
+  catch { url = new URL(DEFAULT_ADMIN_PANEL_URL); }
+  if (referenceNumber) {
+    if (url.pathname === "/" || !url.pathname) url.pathname = page;
+    url.searchParams.set("search", referenceNumber);
+  }
+  return url.href;
 }
 
 function paidOn(value) {
@@ -253,19 +285,20 @@ function paidOn(value) {
 }
 
 /* Branded payment email: navy header, details table, optional button. */
-function paymentEmailHtml({ eyebrow, title, intro, rows, receiptAttached, button, footer }) {
+function paymentEmailHtml({ eyebrow, title, greeting, intro, rows, receiptAttached, attachedNote, button, footer }) {
   const table = rows.filter(([, value]) => value).map(([label, value]) =>
     `<tr><td style="padding:11px 14px;border-bottom:1px solid #e8eef5;color:#5b6b80;font-size:14px">${escapeHtml(label)}</td><td style="padding:11px 14px;border-bottom:1px solid #e8eef5;font-weight:bold;font-size:14px;text-align:right">${escapeHtml(value)}</td></tr>`).join("");
-  return `<!doctype html><html><body style="margin:0;font-family:Arial,Helvetica,sans-serif;background:#f2f6fb;color:#0b1a2e;padding:24px 12px">
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;font-family:Arial,Helvetica,sans-serif;background:#f2f6fb;color:#0b1a2e;padding:24px 12px">
 <main style="max-width:600px;margin:auto;background:#ffffff;border:1px solid #dce5ef;border-radius:14px;overflow:hidden">
 <div style="background:#071426;padding:22px 28px"><p style="margin:0;color:#20c8f5;font-size:12px;font-weight:bold;letter-spacing:2px">${escapeHtml(eyebrow)}</p><h1 style="margin:8px 0 0;color:#ffffff;font-size:22px;line-height:1.3">${escapeHtml(title)}</h1></div>
 <div style="padding:24px 28px">
+${greeting ? `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;font-weight:bold">${escapeHtml(greeting)}</p>` : ""}
 ${intro.map((line) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.6">${escapeHtml(line)}</p>`).join("")}
 <table role="presentation" style="width:100%;border-collapse:collapse;margin:8px 0 16px;background:#f7f9fc;border-radius:10px">${table}</table>
-<p style="margin:0 0 16px;font-size:14px;color:#334155">${receiptAttached ? "&#128206; The payment receipt (PDF) is attached to this email." : "The PDF receipt could not be attached this time; it can be downloaded later from the receipt link."}</p>
+<p style="margin:0 0 16px;font-size:14px;color:#334155">${receiptAttached ? `&#128206; ${escapeHtml(attachedNote || "The payment receipt (PDF) is attached to this email.")}` : "The PDF receipt could not be attached this time; it can be downloaded later from the receipt link."}</p>
 ${button ? `<p style="margin:0 0 18px"><a href="${escapeHtml(button.href)}" style="display:inline-block;background:#20c8f5;color:#071426;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:10px">${escapeHtml(button.label)}</a></p>` : ""}
 ${footer.map((line) => `<p style="margin:0 0 6px;font-size:13px;color:#5b6b80">${line}</p>`).join("")}
-</div></main></body></html>`;
+</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${companyFooterHtml()}</table></main></body></html>`;
 }
 
 export async function sendCourseNotificationEmails(details, channels = { customer: true, admin: true }) {
@@ -285,17 +318,17 @@ export async function sendCourseNotificationEmails(details, channels = { custome
     return statuses;
   }
   const attachment = details.pdfBuffer ? [{ filename: `ProJenius-Receipt-${details.reference}.pdf`, content: details.pdfBuffer, contentType: "application/pdf" }] : [];
+  const invoiceAttachment = details.invoicePdf ? [{ filename: `ProJenius-Invoice-${details.reference}.pdf`, content: details.invoicePdf, contentType: "application/pdf" }] : [];
   const amountText = `₹${(details.amountMinor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const paidAt = paidOn(details.paidAt);
-  const firstName = String(details.student.name || "").trim().split(/\s+/)[0] || "there";
   const classMode = { online: "Online", offline: "Offline" }[details.student.preferredMode] || "";
 
   if (channels.customer) {
     const customerMessage = {
       from: `"ProJenius" <${configuredSender}>`, to: details.student.email,
-      subject: `Thank you for enrolling in ${details.courseTitle} — ProJenius`,
+      subject: `Congratulations! You're enrolled in ${details.courseTitle} — ${details.reference}`,
       text: [
-        `Hi ${firstName},`,
+        greetingFor(details.student.name),
         "",
         `Thank you for enrolling in ${details.courseTitle} with ProJenius. We have received your payment.`,
         "",
@@ -306,7 +339,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
         `Payment ID: ${details.paymentId}`,
         paidAt && `Paid on: ${paidAt}`,
         "",
-        details.pdfBuffer ? "Your payment receipt is attached as a PDF." : "",
+        details.invoicePdf && details.pdfBuffer ? "Your invoice and payment receipt are attached as PDFs." : details.pdfBuffer ? "Your payment receipt is attached as a PDF." : "",
         "What happens next: our team will call you with your batch details and the next steps.",
         "",
         "Need help? Call +91 89254 50473 or reply to this email with your reference.",
@@ -314,34 +347,29 @@ export async function sendCourseNotificationEmails(details, channels = { custome
       ].filter((line) => line !== false && line !== undefined).join("\n"),
       html: paymentEmailHtml({
         eyebrow: "PROJENIUS · ENROLMENT",
-        title: `Thank you for enrolling, ${firstName}!`,
+        title: "Thank you for enrolling!",
+        greeting: greetingFor(details.student.name),
         intro: [`We have received your payment for ${details.courseTitle}.`, "Our team will call you with your batch details and the next steps."],
         rows: [["Course", details.courseTitle], ["Class mode", classMode], ["Amount paid", amountText], ["Reference", details.reference], ["Payment ID", details.paymentId], ["Paid on", paidAt]],
         receiptAttached: Boolean(details.pdfBuffer),
-        footer: ["Need help? Call <a href=\"tel:+918925450473\" style=\"color:#0478a8\">+91 89254 50473</a> or reply to this email with your reference.", `Team ProJenius · <a href="${escapeHtml(getPublicSiteOrigin())}" style="color:#0478a8">Visit ProJenius</a>`],
+        attachedNote: details.invoicePdf && details.pdfBuffer ? "Your invoice and payment receipt are attached to this email as PDFs." : undefined,
+        footer: ["Need help? Call <a href=\"tel:+918925450473\" style=\"color:#0478a8\">+91 89254 50473</a> or reply to this email with your reference.", "Team ProJenius"],
       }),
-      attachments: attachment,
+      attachments: [...invoiceAttachment, ...attachment],
     };
     statuses.customer = await mailer.sendMail(customerMessage).then((result) => ({ status: "sent", messageId: result.messageId })).catch((error) => ({ status: "failed", error: getSafeError(error) }));
   }
 
   if (channels.admin && adminRecipient) {
-    const panel = adminPanelUrl();
+    const panel = adminPanelUrl(details.reference, "/courses");
     const adminMessage = {
       from: `"ProJenius" <${configuredSender}>`, to: adminRecipient, replyTo: details.student.email,
       subject: `New enrolment: ${details.student.name} — ${details.courseTitle} (${amountText})`,
       text: [
-        "A customer has enrolled and paid.",
+        "A customer has enrolled and paid. Every detail is in the attached receipt PDF.",
         "",
         `Student: ${details.student.name}`,
-        `Email: ${details.student.email}`,
         `Phone: ${details.student.phone}`,
-        `Course: ${details.courseTitle}`,
-        classMode && `Class mode: ${classMode}`,
-        `Amount paid: ${amountText}`,
-        `Reference: ${details.reference}`,
-        `Payment ID: ${details.paymentId}`,
-        paidAt && `Paid on: ${paidAt}`,
         "",
         "Please call the student to share the batch details.",
         `Admin login: ${panel}`,
@@ -350,7 +378,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
         eyebrow: "PROJENIUS ADMIN · NEW ENROLMENT",
         title: `${details.student.name} enrolled in ${details.courseTitle}`,
         intro: ["A customer has enrolled and paid. Please call the student to share the batch details."],
-        rows: [["Student", details.student.name], ["Email", details.student.email], ["Phone", details.student.phone], ["Course", details.courseTitle], ["Class mode", classMode], ["Amount paid", amountText], ["Reference", details.reference], ["Payment ID", details.paymentId], ["Paid on", paidAt]],
+        rows: [["Student", details.student.name], ["Phone", details.student.phone]],
         receiptAttached: Boolean(details.pdfBuffer),
         button: { label: "Open admin panel", href: panel },
         footer: [`Or copy this link: ${escapeHtml(panel)}`, "Reply to this email to write to the student directly."],
@@ -375,8 +403,8 @@ export async function sendCourseScheduleEmail({ enrollment, course, cancelled = 
   const schedule = sessions.map((session) => `${session.title}: ${new Date(session.startsAt).toLocaleString("en-IN", { timeZone: batch.timezone || "Asia/Kolkata" })} (${batch.timezone || "Asia/Kolkata"})`).join("\n");
   const title = cancelled ? "Programme schedule update" : "Your programme schedule has changed";
   const reason = String(change.reason || "").slice(0, 500);
-  const text = `Hello ${enrollment.student.name},\n\n${cancelled ? `The programme ${course.title} has been cancelled.` : `The schedule for ${course.title} has changed.`}\nRegistration reference: ${enrollment.reference}\n${batch ? `Batch: ${batch.label}\n` : ""}${schedule ? `Updated sessions:\n${schedule}\n` : ""}${reason ? `Update: ${reason}\n` : ""}Any payment or refund decision is handled separately under the published policy and applicable law. Please contact ProJenius through ${getPublicSiteOrigin()} for support.`;
-  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f2f6fb;color:#202938;padding:24px"><main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce5ef;border-radius:12px;padding:28px"><p style="color:#08b8d0;font-weight:bold">PROJENIUS LIVE TRAINING</p><h1 style="color:#0a347f;font-size:22px">${escapeHtml(title)}</h1><p>Hello ${escapeHtml(enrollment.student.name)},</p><p>${cancelled ? `The programme ${escapeHtml(course.title)} has been cancelled.` : `The schedule for ${escapeHtml(course.title)} has changed.`}</p>${batch ? `<p>Batch: ${escapeHtml(batch.label)}</p>` : ""}<ul>${sessions.map((session) => `<li>${escapeHtml(session.title)}: ${escapeHtml(new Date(session.startsAt).toLocaleString("en-IN", { timeZone: batch.timezone || "Asia/Kolkata" }))} (${escapeHtml(batch.timezone || "Asia/Kolkata")})</li>`).join("")}</ul>${reason ? `<p>${escapeHtml(reason)}</p>` : ""}<p>Payment or refund decisions are handled separately under the published policy and applicable law.</p><p>Reference: <strong>${escapeHtml(enrollment.reference)}</strong></p><p>Contact ProJenius through ${getPublicSiteOrigin()} for support.</p></main></body></html>`;
+  const text = `${greetingFor(enrollment.student.name)}\n\n${cancelled ? `The programme ${course.title} has been cancelled.` : `The schedule for ${course.title} has changed.`}\nRegistration reference: ${enrollment.reference}\n${batch ? `Batch: ${batch.label}\n` : ""}${schedule ? `Updated sessions:\n${schedule}\n` : ""}${reason ? `Update: ${reason}\n` : ""}Any payment or refund decision is handled separately under the published policy and applicable law. Please contact ProJenius through ${getPublicSiteOrigin()} for support.`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head><body style="font-family:Arial,sans-serif;background:#f2f6fb;color:#202938;padding:24px"><main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce5ef;border-radius:12px;padding:28px"><p style="color:#08b8d0;font-weight:bold">PROJENIUS LIVE TRAINING</p><h1 style="color:#0a347f;font-size:22px">${escapeHtml(title)}</h1><p><strong>${escapeHtml(greetingFor(enrollment.student.name))}</strong></p><p>${cancelled ? `The programme ${escapeHtml(course.title)} has been cancelled.` : `The schedule for ${escapeHtml(course.title)} has changed.`}</p>${batch ? `<p>Batch: ${escapeHtml(batch.label)}</p>` : ""}<ul>${sessions.map((session) => `<li>${escapeHtml(session.title)}: ${escapeHtml(new Date(session.startsAt).toLocaleString("en-IN", { timeZone: batch.timezone || "Asia/Kolkata" }))} (${escapeHtml(batch.timezone || "Asia/Kolkata")})</li>`).join("")}</ul>${reason ? `<p>${escapeHtml(reason)}</p>` : ""}<p>Payment or refund decisions are handled separately under the published policy and applicable law.</p><p>Reference: <strong>${escapeHtml(enrollment.reference)}</strong></p><p>Contact ProJenius through ${getPublicSiteOrigin()} for support.</p></main></body></html>`;
   try {
     await mailer.sendMail({ from: `"ProJenius" <${sender}>`, to: enrollment.student.email, subject: `${title} · ${enrollment.reference}`, text, html });
     return { status: "sent" };
@@ -389,9 +417,19 @@ export async function sendCourseReceiptLinkEmail({ enrollment, course, payment, 
   if (!sender || !password || !url) return { status: "not_configured" };
   let mailer;
   try { mailer = getTransporter(); } catch { return { status: "not_configured" }; }
-  const amountText = `INR ${(payment.amountMinor / 100).toFixed(2)}`;
-  const text = `Hello ${enrollment.student.name},\n\nYour verified payment receipt for ${course.title} is available through this secure link, which expires in seven days: ${url}\nReference: ${enrollment.reference}. Amount: ${amountText}.\nIf the link expires, request a new one from the course confirmation page using your registration reference and registered email address.`;
-  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f2f6fb;color:#202938;padding:24px"><main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce5ef;border-radius:12px;padding:28px"><p style="color:#08b8d0;font-weight:bold">PROJENIUS LIVE TRAINING</p><h1 style="color:#0a347f;font-size:22px">Your secure payment receipt</h1><p>Hello ${escapeHtml(enrollment.student.name)},</p><p>Your captured payment for ${escapeHtml(course.title)} (${escapeHtml(amountText)}) was verified.</p><p><a href="${escapeHtml(url)}">Download your receipt</a>. This private link expires in seven days.</p><p>Registration reference: <strong>${escapeHtml(enrollment.reference)}</strong></p><p>Questions? Contact ProJenius through <a href="${escapeHtml(getPublicSiteOrigin())}">our website</a>.</p></main></body></html>`;
+  const amountText = `₹${(payment.amountMinor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const greeting = greetingFor(enrollment.student.name);
+  const text = [greeting, "", `Your verified payment receipt for ${course.title} is attached, and you can also download it from this private link (valid for seven days): ${url}`, "", `Reference: ${enrollment.reference}`, `Amount paid: ${amountText}`, "", "If the link expires, request a new one from the course page with your registration reference and email.", "", `Team ProJenius · ${COMPANY.website} · ${COMPANY.phoneDisplay}`].join("\n");
+  const html = paymentEmailHtml({
+    eyebrow: "PROJENIUS · COURSE RECEIPT",
+    title: "Your payment receipt",
+    greeting,
+    intro: [`Your verified payment receipt for ${course.title} is attached to this email.`, "You can also download it from the private link below for the next seven days."],
+    rows: [["Course", course.title], ["Amount paid", amountText], ["Reference", enrollment.reference]],
+    receiptAttached: Boolean(pdfBuffer),
+    button: { label: "Download your receipt", href: url },
+    footer: ["If the link expires, request a new one from the course page with your registration reference and email.", "Team ProJenius"],
+  });
   try {
     await mailer.sendMail({ from: `"ProJenius" <${sender}>`, to: enrollment.student.email, subject: `Secure course receipt · ${enrollment.reference}`, text, html, attachments: [{ filename: `ProJenius-Course-${enrollment.reference}.pdf`, content: pdfBuffer, contentType: "application/pdf" }] });
     return { status: "sent" };
@@ -404,7 +442,7 @@ function publicOrigin() {
 }
 
 function newsletterShell(title, body) {
-  return `<!doctype html><html><body style="margin:0;background:#f2f6fb;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#202938"><main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce5ef;border-radius:12px;overflow:hidden"><header style="padding:22px 28px;background:#0a347f;color:white;border-bottom:4px solid #08b8d0"><strong style="font-size:20px">ProJenius</strong><div style="font-size:12px;margin-top:4px">Innovation Technology Private Limited</div></header><section style="padding:28px"><h1 style="margin:0 0 18px;color:#0a347f;font-size:23px">${escapeHtml(title)}</h1>${body}</section></main></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;background:#f2f6fb;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#202938"><main style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce5ef;border-radius:12px;overflow:hidden"><header style="padding:22px 28px;background:#0a347f;color:white;border-bottom:4px solid #08b8d0"><strong style="font-size:20px">ProJenius</strong><div style="font-size:12px;margin-top:4px">Innovation Technology Private Limited</div></header><section style="padding:28px"><h1 style="margin:0 0 18px;color:#0a347f;font-size:23px">${escapeHtml(title)}</h1>${body}</section></main></body></html>`;
 }
 
 export async function sendNewsletterConfirmationEmail({ email, token }) {
@@ -508,7 +546,7 @@ export async function sendNewsletterAnnouncementEmail({ email, content, unsubscr
 }
 
 // SECTION: CAREER GUIDANCE CALL EMAILS
-export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf }, channels = { customer: true, admin: true }) {
+export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf, invoicePdf }, channels = { customer: true, admin: true }) {
   const sender = process.env.GMAIL_USER?.trim();
   const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
   const statuses = {};
@@ -525,22 +563,25 @@ export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf
   }
   const amount = `₹${(booking.amountMinor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const meet = booking.meetLink || "";
-  const firstName = String(booking.student.name || "").trim().split(/\s+/)[0] || "there";
-  const receiptAttachment = receiptPdf ? [{ filename: `ProJenius-Guidance-Receipt-${booking.reference}.pdf`, content: receiptPdf, contentType: "application/pdf" }] : [];
+  const receiptAttachment = [
+    ...(invoicePdf ? [{ filename: `ProJenius-Guidance-Invoice-${booking.reference}.pdf`, content: invoicePdf, contentType: "application/pdf" }] : []),
+    ...(receiptPdf ? [{ filename: `ProJenius-Guidance-Receipt-${booking.reference}.pdf`, content: receiptPdf, contentType: "application/pdf" }] : []),
+  ];
 
   if (channels.customer) {
     const rows = [["Call", `1:1 Career Guidance (${booking.callMinutes} min)`], ["Date & time", `${slot} (IST)`], ["Google Meet", meet || "The link will be shared before the call"], ["Preparing for", booking.targetRole], ["Amount paid", amount], ["Reference", booking.reference], ["Payment ID", booking.paymentId]];
     statuses.customer = await mailer.sendMail({
       from: `"ProJenius" <${sender}>`, to: booking.student.email,
       subject: `Your career guidance call is booked – ${slot}`,
-      text: [`Hi ${firstName},`, "", "Your 1:1 career guidance call with ProJenius is confirmed.", "", ...rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", meet ? `Join here at the time above: ${meet}` : "", "Your payment receipt is attached as a PDF.", "", "Need to change the time? Call +91 89254 50473 or reply to this email.", "Team ProJenius"].filter((line) => line !== "").join("\n"),
+      text: [greetingFor(booking.student.name), "", "Your 1:1 career guidance call with ProJenius is confirmed.", "", ...rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", meet ? `Join here at the time above: ${meet}` : "", "Your payment receipt is attached as a PDF.", "", "Need to change the time? Call +91 89254 50473 or reply to this email.", "Team ProJenius"].filter((line) => line !== "").join("\n"),
       html: paymentEmailHtml({
         eyebrow: "PROJENIUS · CAREER GUIDANCE",
-        title: `Your call is booked, ${firstName}!`,
+        title: "Your call is booked!",
+        greeting: greetingFor(booking.student.name),
         intro: ["Your 1:1 career guidance call is confirmed. Join with the Google Meet link at the time below."],
-        rows, receiptAttached: Boolean(receiptPdf),
+        rows, receiptAttached: Boolean(receiptPdf || invoicePdf), attachedNote: invoicePdf ? "Your invoice and payment receipt (PDFs) are attached to this email." : undefined,
         button: meet ? { label: "Join Google Meet", href: meet } : null,
-        footer: ["Need to change the time? Call <a href=\"tel:+918925450473\" style=\"color:#0478a8\">+91 89254 50473</a> or reply to this email.", "Team ProJenius · <a href=\"https://projenius.in\" style=\"color:#0478a8\">projenius.in</a>"],
+        footer: ["Need to change the time? Call <a href=\"tel:+918925450473\" style=\"color:#0478a8\">+91 89254 50473</a> or reply to this email.", "Team ProJenius"],
       }),
       attachments: receiptAttachment,
     }).then((r) => ({ status: "sent", messageId: r.messageId })).catch((error) => ({ status: "failed", error: getSafeError(error) }));
@@ -549,8 +590,8 @@ export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf
   if (channels.admin) {
     if (!adminRecipient) statuses.admin = { status: "not_configured" };
     else {
-      const panel = adminPanelUrl();
-      const rows = [["Student", booking.student.name], ["Email", booking.student.email], ["Phone", booking.student.phone], ["Date & time", `${slot} (IST)`], ["Preparing for", booking.targetRole], ["Message", booking.notes || "—"], ["Amount paid", amount], ["Reference", booking.reference], ["Payment ID", booking.paymentId], ["Google Meet", meet || "Not set – add it in Admin › Career Guidance"]];
+      const panel = adminPanelUrl(booking.reference, "/career-guidance");
+      const rows = [["Student", booking.student.name], ["Phone", booking.student.phone]];
       statuses.admin = await mailer.sendMail({
         from: `"ProJenius" <${sender}>`, to: adminRecipient, replyTo: booking.student.email,
         subject: `New guidance call: ${booking.student.name} – ${slot} (${amount})`,
@@ -558,8 +599,8 @@ export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf
         html: paymentEmailHtml({
           eyebrow: "PROJENIUS ADMIN · CAREER GUIDANCE",
           title: `${booking.student.name} booked a guidance call`,
-          intro: ["A student has booked and paid. The booking details PDF and the payment receipt are attached."],
-          rows, receiptAttached: Boolean(receiptPdf),
+          intro: ["A student has booked and paid. Every detail is in the attached booking details, invoice and receipt PDFs."],
+          rows, receiptAttached: Boolean(receiptPdf || invoicePdf), attachedNote: "The booking details, invoice and payment receipt (PDFs) are attached.",
           button: { label: "Open admin panel", href: panel },
           footer: [meet ? `Google Meet: <a href="${escapeHtml(meet)}" style="color:#0478a8">${escapeHtml(meet)}</a>` : "Add the Google Meet link in Admin › Career Guidance.", "Reply to this email to write to the student directly."],
         }),

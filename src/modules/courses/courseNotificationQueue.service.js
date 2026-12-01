@@ -4,7 +4,7 @@ import CourseEnrollment from "./courseEnrollment.model.js";
 import CoursePayment from "./coursePayment.model.js";
 import CourseNotificationJob from "./courseNotificationJob.model.js";
 import { getPublicSiteOrigin } from "../../config/siteOrigins.js";
-import { getOrCreateCourseReceipt } from "./courseReceipt.service.js";
+import { generateCourseInvoice, getOrCreateCourseReceipt } from "./courseReceipt.service.js";
 import { sendCourseNotificationEmails, sendCourseReceiptLinkEmail, sendCourseScheduleEmail } from "../../shared/email/email.service.js";
 
 const intSetting = (name, fallback, min, max) => {
@@ -77,6 +77,10 @@ async function deliver(job) {
     }
     const channel = job.type === "payment_customer" ? "customer" : "admin";
     const details = { reference: enrollment.reference, student: enrollment.student, courseTitle: enrollment.courseSnapshot.title, amountMinor: payment.amountMinor, paymentId: payment.paymentId, paidAt: payment.capturedAt || enrollment.paidAt, pdfBuffer };
+    // The student gets ONE email: congratulations + invoice + receipt.
+    if (channel === "customer") {
+      try { details.invoicePdf = await (testRuntime?.generateInvoice || generateCourseInvoice)(details); } catch { details.invoicePdf = null; }
+    }
     const result = testRuntime?.sendEmails ? await testRuntime.sendEmails(details, { customer: channel === "customer", admin: channel === "admin" }) : await sendCourseNotificationEmails(details, { customer: channel === "customer", admin: channel === "admin" });
     const outcome = result[channel] || { status: "failed" };
     await CourseEnrollment.updateOne({ _id: enrollment._id }, { $set: { [channel === "customer" ? "customerEmailStatus" : "adminEmailStatus"]: outcome.status } });

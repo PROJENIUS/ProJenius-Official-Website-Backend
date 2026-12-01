@@ -1,9 +1,8 @@
-import PDFDocument from "pdfkit";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import CourseReceipt from "./courseReceipt.model.js";
-import { getPublicSiteOrigin } from "../../config/siteOrigins.js";
+import { formatReceiptDate, formatRupees, generateInvoicePdf, generatePaymentReceiptPdf } from "../../shared/pdf/index.js";
 
 const PRIVATE_UPLOAD_ROOT = path.resolve(process.env.PRIVATE_UPLOAD_DIR || "./private_uploads");
 const RECEIPT_ROOT = path.resolve(process.env.COURSE_RECEIPT_STORAGE_DIR || path.join(PRIVATE_UPLOAD_ROOT, "course_receipts"));
@@ -18,46 +17,57 @@ async function readReceipt(filename) {
   throw new Error("The stored receipt file is unavailable.");
 }
 
-const company = {
-  name: "ProJenius Innovation Technology Private Limited",
-  address: "Plot No. 3, Velmurugan Nagar, Erikarai Street, Madurai - 625016",
-  website: getPublicSiteOrigin(),
-  phone: "8925450473",
-};
-
-export function generateCourseReceipt(details) {
-  return new Promise((resolve, reject) => {
-    try {
-      const doc = new PDFDocument({ size: "A4", margin: 54, info: { Title: `ProJenius Course Receipt ${details.reference}`, Author: company.name } });
-      const chunks = [];
-      doc.on("data", (chunk) => chunks.push(chunk));
-      doc.on("error", reject);
-      doc.on("end", () => resolve(Buffer.concat(chunks)));
-      doc.fillColor("#0A347F").fontSize(22).font("Helvetica-Bold").text("ProJenius", { align: "left" });
-      doc.fillColor("#64748B").fontSize(9).font("Helvetica").text(company.name);
-      doc.moveDown(2);
-      doc.fillColor("#0A347F").fontSize(19).font("Helvetica-Bold").text("COURSE PAYMENT RECEIPT");
-      doc.moveDown(1.4);
-      const rows = [
-        ["Enrolment reference", details.reference], ["Payment status", "PAID · VERIFIED"],
-        ["Student", details.student.name], ["Student email", details.student.email],
-        ["Course", details.courseTitle], ["Purchase date", new Date(details.paidAt || Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
-        ["Amount paid", `INR ${(details.amountMinor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`],
+/* Course payment receipt, in the same design as every other ProJenius PDF. */
+export function generateCourseReceipt(details, options) {
+  const student = details.student || {};
+  return generatePaymentReceiptPdf({
+    title: "COURSE PAYMENT RECEIPT",
+    referenceLabel: "ENROLMENT REFERENCE",
+    reference: details.reference,
+    amount: formatRupees(details.amountMinor),
+    intro: "Thank you for enrolling with ProJenius. This receipt confirms your course payment.",
+    sections: [
+      { heading: "Payment", fields: [
+        ["Status", "Paid · verified", true],
+        ["Amount paid", formatRupees(details.amountMinor), true],
+        ["Paid on", formatReceiptDate(details.paidAt || Date.now())],
         ["Payment reference", details.paymentId],
-      ];
-      for (const [label, value] of rows) {
-        doc.fillColor("#64748B").font("Helvetica-Bold").fontSize(9).text(label.toUpperCase());
-        doc.fillColor("#202938").font("Helvetica").fontSize(12).text(String(value || "—"), { width: 475 });
-        doc.moveDown(0.8);
-      }
-      doc.moveDown(1);
-      doc.fillColor("#64748B").fontSize(9).text("This receipt confirms a payment verified by the ProJenius payment service.", { width: 475 });
-      doc.moveTo(54, 760).lineTo(541, 760).strokeColor("#DCE5EF").stroke();
-      doc.fillColor("#64748B").fontSize(8).text(`${company.name} · ${company.address}`, 54, 770, { width: 487, align: "center" });
-      doc.text(`${company.website} · +91 ${company.phone}`, 54, 783, { width: 487, align: "center" });
-      doc.end();
-    } catch (error) { reject(error); }
-  });
+      ] },
+      { heading: "Course", fields: [["Course", details.courseTitle, true], ["Class mode", { online: "Online", offline: "Offline" }[student.preferredMode] || ""]] },
+      { heading: "Student", fields: [["Name", student.name], ["Email", student.email], ["Phone", student.phone]] },
+    ],
+  }, options);
+}
+
+/* Course invoice (bill) with the company seal and signatory — same design as
+   the career guidance invoice. Sent with the receipt in ONE email. */
+export function courseInvoiceNumber(details) {
+  const paid = new Date(details.paidAt || Date.now());
+  const month = paid.toLocaleString("en-IN", { month: "short", timeZone: "Asia/Kolkata" });
+  const year = paid.toLocaleString("en-IN", { year: "numeric", timeZone: "Asia/Kolkata" });
+  const code = String(details.reference || "").split("-").pop().slice(0, 12) || "COURSE";
+  return `PRJ/${month}/${code}/${year}`;
+}
+
+export function generateCourseInvoice(details, options) {
+  const student = details.student || {};
+  return generateInvoicePdf({
+    invoiceNumber: courseInvoiceNumber(details),
+    date: details.paidAt || Date.now(),
+    billTo: { name: student.name, email: student.email, phone: student.phone },
+    items: [{
+      title: details.courseTitle,
+      description: `Course enrolment · Enrolment ${details.reference}`,
+      qty: "1 Seat",
+      amountMinor: details.amountMinor,
+    }],
+    payment: [
+      ["Status", "Paid in full"],
+      ["Paid via", "Razorpay (online)"],
+      ["Payment ID", details.paymentId],
+      ["Paid on", formatReceiptDate(details.paidAt || Date.now())],
+    ],
+  }, options);
 }
 
 /* Stored PDF: MongoDB copy first, then the old disk file. Null when neither exists. */

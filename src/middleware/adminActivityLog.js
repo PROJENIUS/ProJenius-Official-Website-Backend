@@ -26,7 +26,6 @@ const AREAS = [
   [/^\/api\/legal/, "Legal documents"],
   [/^\/api\/home\/admin\/hero/, "Home Hero"],
   [/^\/api\/page-heroes\/admin/, "Page heroes"],
-  [/^\/api\/careers\/admin/, "Job openings"],
   [/^\/api\/admin/, "Admin panel"],
 ];
 

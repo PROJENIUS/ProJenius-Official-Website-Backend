@@ -59,7 +59,6 @@ export const HERO_LINK_SUGGESTIONS = Object.freeze([
   { label: "Incubation", to: "/incubate" },
   { label: "Products", to: "/products" },
   { label: "News & Insights", to: "/news-insights" },
-  { label: "Join Our Team", to: "/join-our-team" },
   { label: "Contact · General", to: "/contact?type=general#pj-contact-help" },
   { label: "Contact · Partnership", to: "/contact?type=partnership#pj-contact-help" },
 ]);

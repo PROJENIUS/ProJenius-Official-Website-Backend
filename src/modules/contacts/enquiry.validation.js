@@ -1,6 +1,7 @@
 
 const ALLOWED_TYPES = new Set([
   "startup",
+  "incubation",
   "development",
   "workshop",
   "course",
@@ -27,6 +28,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const REQUIRED_SPECIFIC_FIELDS = {
   startup: ["stage", "support"],
+  incubation: ["stage", "support"],
   development: ["build", "product", "budget"],
   workshop: ["topic", "format"],
   course: ["area", "level", "mode"],
@@ -40,6 +42,7 @@ const REQUIRED_MULTIPLE_FIELDS = new Set(["support", "build", "topic"]);
 
 const CONDITIONAL_OTHER_FIELDS = {
   startup: [{ trigger: "support", field: "supportOther" }],
+  incubation: [{ trigger: "support", field: "supportOther" }],
   development: [{ trigger: "build", field: "buildOther" }],
   workshop: [{ trigger: "topic", field: "topicOther" }],
   course: [{ trigger: "area", field: "areaOther" }],
@@ -279,9 +282,11 @@ export function validateEnquiryPayload(payload) {
 
   return {
     enquiryType: payload.enquiryType,
+    // A page name such as "contact", "incubate-apply" or "startup" only; any
+    // other text (it can come from the address bar) is saved as "contact".
     sourcePage:
-      typeof payload.sourcePage === "string"
-        ? payload.sourcePage.trim() || "contact"
+      typeof payload.sourcePage === "string" && /^[a-z0-9][a-z0-9-]{0,59}$/i.test(payload.sourcePage.trim())
+        ? payload.sourcePage.trim().toLowerCase()
         : "contact",
     answers,
   };

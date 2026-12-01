@@ -24,6 +24,7 @@ const enquirySchema = new mongoose.Schema(
       required: true,
       enum: [
         "startup",
+        "incubation",
         "development",
         "workshop",
         "course",

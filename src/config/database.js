@@ -38,7 +38,6 @@ export async function initializeDatabaseModels() {
     (await import("../modules/admin/management/adminAudit.model.js")).default,
     (await import("../modules/contacts/enquiry.model.js")).default,
     (await import("../modules/careers/index.js")).JobApplication,
-    (await import("../modules/careers/jobOpening.model.js")).default,
     (await import("../modules/homepage/homeHero.model.js")).default,
     (await import("../modules/pageheroes/pageHero.model.js")).default,
     (await import("../modules/legal/legalDocument.model.js")).default,
@@ -57,6 +56,7 @@ export async function initializeDatabaseModels() {
     (await import("../modules/publishing/newsletterCampaign.model.js")).default,
     (await import("../modules/publishing/newsletterDelivery.model.js")).default,
     (await import("../modules/publishing/publicationEvent.model.js")).default,
+    (await import("../modules/learnerReviews/learnerReview.model.js")).default,
   ];
 
   for (const Model of models) {

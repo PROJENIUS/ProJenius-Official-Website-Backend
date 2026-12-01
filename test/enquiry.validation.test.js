@@ -21,6 +21,7 @@ function payload(enquiryType, enquirySpecificFields = {}, overrides = {}) {
 
 const validSubmissions = [
   ["startup", { stage: "Prototype", support: ["IoT"] }],
+  ["incubation", { stage: "Prototype", support: ["Workspace / seat"] }],
   [
     "development",
     { build: ["Website / Web Application"], product: "New Product", budget: "Flexible" },
@@ -40,7 +41,7 @@ const validSubmissions = [
   ["general", { enquiry: "General Enquiry" }],
 ];
 
-test("accepts the current payload fields for all seven enquiry types", () => {
+test("accepts the current payload fields for all enquiry types", () => {
   for (const [type, fields, overrides = {}] of validSubmissions) {
     const result = validateEnquiryPayload(payload(type, fields, overrides));
     assert.equal(result.enquiryType, type);
@@ -109,6 +110,7 @@ test("requires and validates conditional Other details when selected", () => {
 test("requires conditional Other text for each enquiry flow that exposes it", () => {
   const otherFields = {
     startup: [{ trigger: "support", field: "supportOther", multi: true }],
+    incubation: [{ trigger: "support", field: "supportOther", multi: true }],
     development: [{ trigger: "build", field: "buildOther", multi: true }],
     workshop: [{ trigger: "topic", field: "topicOther", multi: true }],
     course: [{ trigger: "area", field: "areaOther" }],
@@ -268,4 +270,13 @@ test("enforces conditional Other details word-count boundaries", () => {
 test("does not require career organization or optional answers", () => {
   const career = validSubmissions.find(([type]) => type === "career");
   assert.doesNotThrow(() => validateEnquiryPayload(payload(career[0], career[1])));
+});
+
+test("source page is a page name only; any other text is saved as contact", () => {
+  const fields = { stage: "Prototype", support: ["Workspace / seat"] };
+  assert.equal(validateEnquiryPayload(payload("incubation", fields, { sourcePage: "incubate-apply" })).sourcePage, "incubate-apply");
+  assert.equal(validateEnquiryPayload(payload("incubation", fields, { sourcePage: "Contact" })).sourcePage, "contact");
+  for (const sourcePage of ["<script>alert(1)</script>", "visit evil.example now", "../../admin", "", "x".repeat(80)]) {
+    assert.equal(validateEnquiryPayload(payload("incubation", fields, { sourcePage })).sourcePage, "contact", sourcePage);
+  }
 });
