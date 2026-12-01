@@ -14,7 +14,7 @@ import {
   listCourseNotifications, retryCourseNotification,
   downloadPublicCourseReceipt, requestCourseReceiptLink,
 } from "./courses.controller.js";
-import { adminDashboard, clearDashboardNotifications } from "./courseDashboard.controller.js";
+import { adminDashboard, clearDashboardNotifications, adminBadges } from "./courseDashboard.controller.js";
 
 const router = Router();
 const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }).single("image");
@@ -63,6 +63,7 @@ router.get("/admin/notifications", requirePermission("courses:notifications:view
 router.post("/admin/notifications/:id/retry", requirePermission("courses:notifications:retry"), csrfProtection, retryCourseNotification);
 router.get("/admin/enrollments/:id/receipt", requirePermission("courses:payments:view"), downloadCourseReceipt);
 router.get("/admin/payments", requirePermission("courses:payments:view"), listCoursePayments);
+router.get("/admin/badges", adminBadges);
 router.get("/admin/dashboard", requirePermission("dashboard:view"), adminDashboard);
 router.post("/admin/dashboard/notifications/clear", requirePermission("dashboard:view"), csrfProtection, clearDashboardNotifications);
 router.get("/admin/analytics", requirePermission("courses:analytics:view"), courseAnalytics);

@@ -180,3 +180,24 @@ export async function clearDashboardNotifications(req, res, next) {
     return res.json({ clearedAt });
   } catch (error) { return next(error); }
 }
+
+/* Sidebar badges: how many NEW items each section has — the same rule as the
+   dashboard bell (unseen since this admin last pressed "Clear all"), counted
+   per section and limited to what this admin may open. */
+export async function adminBadges(req, res, next) {
+  try {
+    const can = (permission) => req.admin.role === "superadmin" || req.admin.permissions?.includes(permission);
+    const me = await Admin.findById(req.admin.id).select("notificationsClearedAt").lean();
+    const clearedAt = me?.notificationsClearedAt || new Date(0);
+    const unseen = { createdAt: { $gt: clearedAt }, $or: [{ isRead: false }, { status: "new" }] };
+    const canCourses = ["courses:list", "courses:enrollments:view"].some(can);
+    const [enquiries, careers, courses, guidance] = await Promise.all([
+      can("enquiries:list") ? Enquiry.countDocuments(unseen) : 0,
+      can("careerApplications:list") ? JobApplication.countDocuments(unseen) : 0,
+      canCourses ? CourseEnrollment.countDocuments({ status: "enrolled", paidAt: { $gt: clearedAt } }) : 0,
+      can("guidance:view") ? GuidanceBooking.countDocuments({ status: "confirmed", paidAt: { $gt: clearedAt } }) : 0,
+    ]);
+    res.set("Cache-Control", "no-store");
+    return res.json({ item: { "/enquiries": enquiries + careers, "/courses": courses, "/career-guidance": guidance } });
+  } catch (error) { return next(error); }
+}

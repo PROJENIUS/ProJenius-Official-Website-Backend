@@ -98,3 +98,18 @@ test("learner reviews: only published ones are public, admin needs permission an
   assert.equal((await fetch(`${api}/api/learner-reviews/admin/${item.id}`, { method: "DELETE", headers: headers(editor) })).status, 200);
   assert.equal((await (await fetch(`${api}/api/learner-reviews/admin`, { headers: headers(viewer) })).json()).items.length, 1);
 });
+
+test("sidebar badges: sign-in needed, counts new enquiries, zero after Clear all", async () => {
+  assert.equal((await fetch(`${api}/api/courses/admin/badges`)).status, 401);
+  const admin = await createAdmin("superadmin", []);
+  const { default: Enquiry } = await import("../src/modules/contacts/enquiry.model.js");
+  await Enquiry.create({ referenceNumber: `PJ-ENQ-TEST-${Date.now()}`, enquiryType: "workshop", answers: { name: "Badge Test", email: "badge@example.invalid" } });
+  const badges = async () => (await (await fetch(`${api}/api/courses/admin/badges`, { headers: headers(admin, false) })).json()).item;
+  const before = await badges();
+  assert.equal(before["/enquiries"], 1);
+  assert.equal(before["/courses"], 0);
+  assert.equal(before["/career-guidance"], 0);
+  const clear = await fetch(`${api}/api/courses/admin/dashboard/notifications/clear`, { method: "POST", headers: headers(admin), body: "{}" });
+  assert.equal(clear.status, 200);
+  assert.equal((await badges())["/enquiries"], 0);
+});
