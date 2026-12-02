@@ -6,6 +6,7 @@
 ========================================================= */
 
 import crypto from "node:crypto";
+import { NAME_HINT, PHONE_HINT, isValidEmail, isValidName, isValidPhone } from "../../shared/utilities/contactRules.js";
 import mongoose from "mongoose";
 import { GuidanceBooking, GuidanceSettings, getGuidanceSettings } from "./guidance.models.js";
 import { generateGuidanceReceipt, sendBookingEmails } from "./guidance.notifications.js";
@@ -13,8 +14,6 @@ import { getRazorpayClient, verifyPaymentSignature } from "../../shared/payments
 
 const HOLD_MS = 15 * 60 * 1000;
 const MAX_DAYS_AHEAD = 60;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^\+?[0-9 ()-]{7,30}$/;
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 let testGateway;
@@ -56,9 +55,9 @@ export async function publicGuidanceConfig(_req, res, next) {
 
 function validateBookingInput(body, settings) {
   const name = text(body?.name, 120), email = text(body?.email, 254).toLowerCase(), phone = text(body?.phone, 30);
-  if (!name || name.length < 2) throw Object.assign(new Error("Enter your full name."), { status: 400 });
-  if (!EMAIL.test(email)) throw Object.assign(new Error("Enter a valid email address."), { status: 400 });
-  if (!PHONE.test(phone)) throw Object.assign(new Error("Enter a valid phone number."), { status: 400 });
+  if (!isValidName(name)) throw Object.assign(new Error(NAME_HINT), { status: 400 });
+  if (!isValidEmail(email)) throw Object.assign(new Error("Enter a valid email address."), { status: 400 });
+  if (!isValidPhone(phone)) throw Object.assign(new Error(PHONE_HINT), { status: 400 });
   if (body?.termsAccepted !== true) throw Object.assign(new Error("Please accept the Terms & Conditions."), { status: 400 });
   const slotStart = new Date(body?.slotStart);
   if (Number.isNaN(slotStart.getTime())) throw Object.assign(new Error("Choose a date and time for the call."), { status: 400 });

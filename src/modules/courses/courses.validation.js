@@ -1,3 +1,4 @@
+import { NAME_HINT, PHONE_HINT, isValidEmail, isValidName, isValidPhone } from "../../shared/utilities/contactRules.js";
 const COURSE_FIELDS = new Set([
   "title", "slug", "shortDescription", "description", "category", "learningOutcomes",
   "curriculum", "duration", "deliveryMode", "audience", "prerequisites", "instructor",
@@ -384,8 +385,9 @@ export function validateStudentInput(input) {
   const name = text(input.name, "Name", 120, { required: true });
   const email = text(input.email, "Email", 254, { required: true }).toLowerCase();
   const phone = text(input.phone, "Phone", 30, { required: true });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new CourseValidationError("Enter a valid email address.");
-  if (!/^\+?[0-9 ()-]{7,30}$/.test(phone)) throw new CourseValidationError("Enter a valid phone number.");
+  if (!isValidName(name)) throw new CourseValidationError(NAME_HINT);
+  if (!isValidEmail(email)) throw new CourseValidationError("Enter a valid email address.");
+  if (!isValidPhone(phone)) throw new CourseValidationError(PHONE_HINT);
   const validDays = new Set(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
   const validSlots = new Set(["Morning", "Afternoon", "Evening"]);
   const preferredDays = input.preferredDays === undefined ? [] : input.preferredDays;

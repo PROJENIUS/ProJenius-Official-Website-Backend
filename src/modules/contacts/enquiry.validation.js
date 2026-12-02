@@ -1,3 +1,5 @@
+import { NAME_HINT, PHONE_HINT, isValidEmail, isValidName, isValidPhone, isValidShortText } from "../../shared/utilities/contactRules.js";
+
 
 const ALLOWED_TYPES = new Set([
   "startup",
@@ -24,7 +26,6 @@ const ALLOWED_TOP_LEVEL_KEYS = new Set([
   "timestamp",
 ]);
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const REQUIRED_SPECIFIC_FIELDS = {
   startup: ["stage", "support"],
@@ -139,7 +140,7 @@ function sanitizeValue(value, key = "", depth = 0) {
     }
 
     if (key.toLowerCase().includes("email") && cleaned) {
-      if (!EMAIL_REGEX.test(cleaned)) {
+      if (!isValidEmail(cleaned)) {
         throw badRequest("Please enter a valid email address.");
       }
     }
@@ -251,16 +252,28 @@ export function validateEnquiryPayload(payload) {
   requireText(email, "your email address");
   requireText(phone, "your phone number");
 
-  if (!EMAIL_REGEX.test(email)) {
+  if (!isValidName(name)) throw badRequest(NAME_HINT);
+
+  if (!isValidEmail(email)) {
     throw badRequest("Please enter a valid email address.");
   }
 
-  const cleanedPhone = phone.replace(/[\s().-]/g, "");
-  const isIndianNumber = /^(?:\+91|91|0)?[6-9]\d{9}$/.test(cleanedPhone);
-  const isInternationalNumber = /^\+\d{7,15}$/.test(cleanedPhone);
+  if (!isValidPhone(phone)) throw badRequest(PHONE_HINT);
 
-  if (!isIndianNumber && !isInternationalNumber) {
-    throw badRequest("Please enter a valid phone number.");
+  if (!isValidShortText(organisation)) throw badRequest("Please enter a valid organisation name (up to 120 characters).");
+  if (!isValidShortText(city, 80)) throw badRequest("Please enter a valid city (up to 80 characters).");
+
+  // Optional answers with a fixed shape.
+  if (specificFields.participants !== undefined && specificFields.participants !== "") {
+    const count = Number(specificFields.participants);
+    if (!Number.isInteger(count) || count < 1 || count > 10000) throw badRequest("Expected participants must be a whole number from 1 to 10,000.");
+  }
+  if (specificFields.date) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(specificFields.date)) ? new Date(`${specificFields.date}T23:59:59+05:30`) : null;
+    if (!day || Number.isNaN(day.getTime()) || day.getTime() < Date.now()) throw badRequest("Please choose a preferred date from today onwards.");
+  }
+  for (const key of ["department", "startupName", "skills"]) {
+    if (!isValidShortText(specificFields[key])) throw badRequest(`Please check the ${key === "startupName" ? "startup name" : key} you entered.`);
   }
 
   if (payload.enquiryType !== "career" && !message) {

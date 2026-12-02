@@ -12,6 +12,7 @@ import PublicationEvent from "./publicationEvent.model.js";
 import { sendNewsletterAnnouncementEmail, sendNewsletterWelcomeEmail } from "../../shared/email/email.service.js";
 import { publicAssetUrl } from "../../shared/http/publicAssetUrl.js";
 import { findStoredImage } from "../../shared/media/gridfsMedia.service.js";
+import { isValidEmail } from "../../shared/utilities/contactRules.js";
 
 const tokenHash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const plain = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -20,7 +21,7 @@ const apiOrigin = () => getPublicApiOrigin();
 const newsUrl = (type, slug) => `${origin()}/news-insights/${type === "blog" ? "blog" : "news"}/${encodeURIComponent(slug)}`;
 const id = (v) => String(v?._id || v);
 const backoff = (attempt) => Math.min(6 * 60 * 60 * 1000, 30_000 * (2 ** Math.max(0, attempt - 1)));
-const emailValid = (value) => typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const emailValid = (value) => typeof value === "string" && isValidEmail(value);
 const COURSE_IMAGE_ROOT = path.join(path.resolve(process.env.PRIVATE_UPLOAD_DIR || "./private_uploads"), "course_images");
 const LEGACY_COURSE_IMAGE_ROOT = path.resolve(process.cwd(), "private_uploads", "course_images");
 const validImageFilename = (filename) => /^[a-f\d-]{36}\.(?:png|jpe?g|webp)$/i.test(String(filename || ""));

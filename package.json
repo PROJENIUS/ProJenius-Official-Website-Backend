@@ -8,7 +8,7 @@
     "admin:create": "node scripts/createInitialAdmin.js",
     "keepalive": "node scripts/keepAlive.js",
     "email:check": "node scripts/checkEmail.js",
-    "test": "node --test --test-concurrency=1 test/enquiry.validation.test.js test/contact.integration.test.js test/email.template.test.js test/pdf.smoke.test.js test/courses.integration.test.js test/course.editor-publishing-validation.test.js test/razorpay.service.test.js test/course.email.test.js test/publishing.integration.test.js test/legalDocuments.integration.test.js test/googleReviews.test.js test/googleBusinessLocations.test.js test/adminAccounts.integration.test.js test/guidance.integration.test.js test/keepAlive.test.js test/selfPing.test.js test/learnerReviews.integration.test.js test/homeHero.integration.test.js test/pageHeroes.integration.test.js"
+    "test": "node --test --test-concurrency=1 test/enquiry.validation.test.js test/contact.integration.test.js test/email.template.test.js test/pdf.smoke.test.js test/courses.integration.test.js test/course.editor-publishing-validation.test.js test/razorpay.service.test.js test/course.email.test.js test/publishing.integration.test.js test/legalDocuments.integration.test.js test/googleReviews.test.js test/googleBusinessLocations.test.js test/adminAccounts.integration.test.js test/guidance.integration.test.js test/keepAlive.test.js test/selfPing.test.js test/contactRules.test.js test/learnerReviews.integration.test.js test/homeHero.integration.test.js test/pageHeroes.integration.test.js"
   },
   "dependencies": {
     "connect-mongo": "^5.1.0",
