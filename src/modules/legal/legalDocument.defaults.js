@@ -59,7 +59,7 @@ export const LEGAL_DOCUMENT_DEFAULTS = Object.freeze({
       },
       {
         heading: "Third-party services and links",
-        body: "The website uses or links to third-party services such as Razorpay (payments), Google Maps, YouTube, Google Analytics (only with your consent) and WhatsApp. These services have their own terms and privacy policies, and we are not responsible for their content or practices.",
+        body: "The website uses or links to third-party services such as Razorpay (payments), Google Maps, YouTube, Instagram, Google Analytics (only with your consent) and WhatsApp. These services have their own terms and privacy policies, and we are not responsible for their content or practices.",
       },
       {
         heading: "Limitation of liability",
@@ -161,7 +161,7 @@ export const LEGAL_DOCUMENT_DEFAULTS = Object.freeze({
       },
       {
         heading: "Third-party services on some pages",
-        body: "• Payments: course and career guidance payments open Razorpay's secure checkout, which may use cookies to process the payment and prevent fraud.\n• Maps: the office map on the Contact page and in the footer is a drawing; it opens Google Maps only when you click it, and Google may then set its own cookies.\n• Videos: videos are embedded from YouTube in privacy-enhanced mode (youtube-nocookie.com); YouTube may store information when you play a video.\n• Fonts: fonts load from Google Fonts, which does not set cookies.\n\nEach of these services follows its own privacy and cookie policy.",
+        body: "• Payments: course and career guidance payments open Razorpay's secure checkout, which may use cookies to process the payment and prevent fraud.\n• Maps: the office map on the Contact page and in the footer is a drawing; it opens Google Maps only when you click it, and Google may then set its own cookies.\n• Videos: videos are embedded from YouTube in privacy-enhanced mode (youtube-nocookie.com); YouTube may store information when you play a video. Intern video reviews on the Internship page are Instagram reels: they load from Instagram only when you press play, and Instagram (Meta) may then set its own cookies.\n• Fonts: fonts load from Google Fonts, which does not set cookies.\n\nEach of these services follows its own privacy and cookie policy.",
       },
       {
         heading: "Changing your choice",
