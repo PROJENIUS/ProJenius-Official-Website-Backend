@@ -18,6 +18,7 @@ import { CourseValidationError, validateCourseForPublishing, validateCourseInput
 import { getCurrentCoursePolicy } from "./courseContent.controller.js";
 import { publicAssetUrl } from "../../shared/http/publicAssetUrl.js";
 import { streamStoredImage, storeImage } from "../../shared/media/gridfsMedia.service.js";
+import { EXAMPLE_BLOCKED_MESSAGE, isExampleText } from "../../shared/utilities/exampleContent.js";
 
 const PAGE_LIMIT = 100;
 const TERMS_VERSION = process.env.COURSE_TERMS_VERSION?.trim() || "live-training-v2";
@@ -280,6 +281,7 @@ export async function updateCourse(req, res, next) {
     if (effectiveListPrice != null && effectiveListPrice <= effectiveSellingPrice) return res.status(400).json({ error: "List price must be greater than the selling price." });
     if (input.internalCostMinor !== undefined && req.admin.role !== "superadmin" && !req.admin.permissions?.includes("courses:analytics:view")) return res.status(403).json({ error: "Financial analytics permission is required to change internal cost." });
     if (!Object.keys(input).length) return res.status(400).json({ error: "Provide at least one course field to update." });
+    if (["published", "scheduled"].includes(item.status) && input.title !== undefined && isExampleText(input.title)) return res.status(409).json({ error: EXAMPLE_BLOCKED_MESSAGE });
     if (input.batches) {
       const oldBatches = item.batches.map((batch) => batch.toObject());
       for (const batch of input.batches) {
@@ -359,6 +361,7 @@ export async function changeCourseState(req, res, next) {
     const item = await Course.findById(req.params.id); if (!item) return res.status(404).json({ error: "Course not found." });
     if (!canTransitionCourse(item.status, action)) return res.status(409).json({ error: "This course cannot use the requested lifecycle transition." });
     if (action === "publish" && item.deliveryMode === "self-paced") return res.status(409).json({ error: "Only live online, in-person or hybrid programmes can be published for registration." });
+    if (["publish", "schedule"].includes(action) && isExampleText(item.title)) return res.status(409).json({ error: EXAMPLE_BLOCKED_MESSAGE });
     if (["publish", "schedule"].includes(action)) validateCourseForPublishing(item);
     const previous = { status: item.status, scheduledAt: item.scheduledAt };
       if (action === "publish") { const firstPublication = !item.publishedAt; item.status = "published"; item.publishedAt ||= new Date(); item.publishedBy = req.admin.id; item.scheduledAt = null; item.scheduleAuditPending = false; if (firstPublication) item.announcementStatus = "pending"; }

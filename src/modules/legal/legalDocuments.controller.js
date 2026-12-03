@@ -3,6 +3,7 @@ import CoursePolicy from "../courses/coursePolicy.model.js";
 import { getCurrentCoursePolicy } from "../courses/courseContent.controller.js";
 import { LEGAL_DOCUMENT_DEFAULTS } from "./legalDocument.defaults.js";
 import LegalDocument from "./legalDocument.model.js";
+import { isExampleText } from "../../shared/utilities/exampleContent.js";
 
 const LEGAL_KEYS = new Set(Object.keys(LEGAL_DOCUMENT_DEFAULTS));
 
@@ -198,6 +199,9 @@ function validatePayload(body) {
   }
 
   if (totalCharacters > 60000) return "Document content is too large.";
+  if (isExampleText(body.title) || body.sections.some((section) => isExampleText(section.heading))) {
+    return "Replace the “EXAMPLE –” text with the real policy wording before saving: saving publishes this page.";
+  }
   return "";
 }
 
