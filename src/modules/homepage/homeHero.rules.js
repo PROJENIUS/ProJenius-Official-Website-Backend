@@ -55,7 +55,7 @@ export const HERO_LINK_SUGGESTIONS = Object.freeze([
   { label: "Internships", to: "/services/internship#internship-domains" },
   { label: "Workshops", to: "/workshop" },
   { label: "Career Guidance", to: "/services/career-guidance" },
-  { label: "Startup & Innovation", to: "/startup" },
+  { label: "Startup & Innovation", to: "/startup-and-innovation" },
   { label: "Incubation", to: "/incubate" },
   { label: "Products", to: "/products" },
   { label: "News & Insights", to: "/news-insights" },
