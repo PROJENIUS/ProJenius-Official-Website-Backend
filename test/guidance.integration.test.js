@@ -174,3 +174,44 @@ test("failed payment releases the slot; failed emails can be retried from admin"
   assert.equal(retry.json.item.customerEmailStatus, "sent");
   assert.equal(emails.length - before, 2);
 });
+
+test("Razorpay webhook confirms a paid booking when the browser never came back", async () => {
+  const { createHmac } = await import("node:crypto");
+  process.env.RAZORPAY_WEBHOOK_SECRET = "guidance-webhook-test-secret";
+  const sign = (body) => createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET).update(body).digest("hex");
+  const hook = (event, payload, eventId) => {
+    const body = JSON.stringify({ event, payload: { payment: { entity: payload } } });
+    return fetch(`${api}/courses/payments/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "X-Razorpay-Signature": sign(body), "x-razorpay-event-id": eventId }, body });
+  };
+  const emailsBefore = emails.length;
+  const order = await post("/orders", student({ slotStart: slotAt(18, 0, 3), slotLabel: "6:00 PM", email: "webhook@example.invalid" }), { "Idempotency-Key": "wh1" });
+  assert.equal(order.status, 201, JSON.stringify(order.json));
+  const orderId = order.json.order.id;
+  const amount = order.json.order.amount;
+  assert.equal((await GuidanceBooking.findOne({ orderId }).lean()).status, "pending_payment");
+
+  // Wrong amount: refused (Razorpay will retry), booking untouched.
+  const wrong = await hook("payment.captured", { id: "pay_wh_bad", order_id: orderId, amount: amount - 100, currency: "INR", status: "captured" }, "evt_wh_bad");
+  assert.equal(wrong.status, 500);
+  assert.equal((await GuidanceBooking.findOne({ orderId }).lean()).status, "pending_payment");
+
+  // Bad signature: refused.
+  const forged = await fetch(`${api}/courses/payments/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "X-Razorpay-Signature": "00", "x-razorpay-event-id": "evt_wh_forged" }, body: JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_x", order_id: orderId, amount, currency: "INR" } } } }) });
+  assert.equal(forged.status, 400);
+
+  // The real captured event: booking confirmed, Meet link attached, emails sent.
+  const ok = await hook("payment.captured", { id: "pay_wh_1", order_id: orderId, amount, currency: "INR", status: "captured" }, "evt_wh_1");
+  assert.equal(ok.status, 200);
+  const booking = await GuidanceBooking.findOne({ orderId }).lean();
+  assert.equal(booking.status, "confirmed");
+  assert.equal(booking.paymentId, "pay_wh_1");
+  assert.ok(booking.slotLock, "the slot is locked for this student");
+  assert.ok(emails.length > emailsBefore, "confirmation emails were sent");
+
+  // Same event again, or a second event for the same order: nothing changes.
+  const emailsAfter = emails.length;
+  assert.equal((await hook("payment.captured", { id: "pay_wh_1", order_id: orderId, amount, currency: "INR", status: "captured" }, "evt_wh_1")).status, 200);
+  assert.equal((await hook("payment.captured", { id: "pay_wh_1", order_id: orderId, amount, currency: "INR", status: "captured" }, "evt_wh_2")).status, 200);
+  assert.equal(emails.length, emailsAfter, "no duplicate emails");
+  assert.equal((await GuidanceBooking.findOne({ orderId }).lean()).status, "confirmed");
+});

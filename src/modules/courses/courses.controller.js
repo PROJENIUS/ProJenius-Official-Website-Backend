@@ -16,6 +16,7 @@ import { getOrCreateCourseReceipt } from "./courseReceipt.service.js";
 import { enqueueCourseNotification, enqueueScheduleNotifications, listCourseNotificationJobs, processCourseNotificationWorkerOnce, retryCourseNotificationJob, retryCourseNotificationsForEnrollment } from "./courseNotificationQueue.service.js";
 import { CourseValidationError, validateCourseForPublishing, validateCourseInput, validateStudentInput } from "./courses.validation.js";
 import { getCurrentCoursePolicy } from "./courseContent.controller.js";
+import { settleGuidanceFromWebhook } from "../guidance/guidance.controller.js";
 import { publicAssetUrl } from "../../shared/http/publicAssetUrl.js";
 import { streamStoredImage, storeImage } from "../../shared/media/gridfsMedia.service.js";
 import { EXAMPLE_BLOCKED_MESSAGE, isExampleText } from "../../shared/utilities/exampleContent.js";
@@ -548,7 +549,9 @@ export async function razorpayWebhook(req, res) {
     const orderId = entity.order_id;
     if (orderId && (body.event === "payment.captured" || body.event === "payment.authorized" || body.event === "payment.failed")) {
       const status = body.event === "payment.captured" ? "captured" : body.event === "payment.failed" ? "failed" : "authorized";
-      await settlePayment({ orderId, paymentId: entity.id, status, gatewayStatus: entity.status, amount: entity.amount, currency: entity.currency, fee: entity.fee, failureCode: entity.error_code, failureDescription: entity.error_description });
+      const coursePayment = await settlePayment({ orderId, paymentId: entity.id, status, gatewayStatus: entity.status, amount: entity.amount, currency: entity.currency, fee: entity.fee, failureCode: entity.error_code, failureDescription: entity.error_description });
+      // Not a course order: it may be a 1:1 career guidance booking.
+      if (!coursePayment) await settleGuidanceFromWebhook({ orderId, paymentId: entity.id, status, amount: entity.amount, currency: entity.currency });
     }
     if (entity.payment_id && String(body.event || "").startsWith("refund.")) {
       const payment = await CoursePayment.findOne({ paymentId: entity.payment_id });

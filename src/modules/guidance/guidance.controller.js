@@ -140,6 +140,37 @@ export async function verifyGuidancePayment(req, res, next) {
   } catch (error) { return next(error); }
 }
 
+/* Razorpay webhook (shared endpoint /api/courses/payments/webhook) for a
+   guidance order: confirms the booking when the student paid but the browser
+   never reached verifyGuidancePayment (closed tab, lost network), and marks a
+   failed payment. Same update as the browser path; safe to receive twice.
+   Returns null when the order is not a guidance booking. */
+export async function settleGuidanceFromWebhook({ orderId, paymentId, status, amount, currency }) {
+  const booking = await GuidanceBooking.findOne({ orderId }).lean();
+  if (!booking) return null;
+  if (status === "failed") {
+    await GuidanceBooking.updateOne({ _id: booking._id, status: "pending_payment" }, { $set: { status: "payment_failed", failureReason: "Payment failed (Razorpay)" }, $unset: { slotLock: 1 } });
+    return "failed";
+  }
+  if (status !== "captured") return "ignored"; // authorized only: wait for captured
+  if (Number(amount) !== booking.amountMinor || String(currency || "INR") !== "INR") throw new Error("Guidance payment amount mismatch");
+  if (booking.status === "confirmed" || booking.status === "completed") return "already_confirmed";
+  const settings = await getGuidanceSettings();
+  const token = crypto.randomBytes(32).toString("base64url");
+  const updated = await GuidanceBooking.findOneAndUpdate(
+    { _id: booking._id, status: { $in: ["pending_payment", "payment_failed"] } },
+    { $set: { status: "confirmed", paymentId, paidAt: new Date(), holdExpiresAt: null, slotLock: lockKey(booking.slotStart), meetLink: settings.meetLink || "", receiptTokenHash: hashToken(token), receiptTokenExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) } },
+    { new: true },
+  ).lean().catch((error) => { if (error.code === 11000) return "slot_taken"; throw error; });
+  if (updated === "slot_taken") {
+    // Paid, but someone else holds the slot now: keep the payment on record for the team to reschedule or refund.
+    await GuidanceBooking.updateOne({ _id: booking._id }, { $set: { paymentId, paidAt: new Date(), failureReason: "Paid, but the slot was taken. Reschedule or refund." } });
+    return "slot_taken";
+  }
+  if (updated) await sendBookingEmails(updated._id).catch(() => {});
+  return updated ? "confirmed" : "unchanged";
+}
+
 export async function recordGuidanceFailure(req, res, next) {
   try {
     const { orderId, reason } = req.body || {};
