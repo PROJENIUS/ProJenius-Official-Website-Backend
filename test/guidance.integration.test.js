@@ -119,6 +119,7 @@ test("full booking: admin sets fee + Meet link, student pays, slot locks, emails
   assert.equal(r.json.status, "confirmed");
   assert.equal(r.json.booking.meetLink, "https://meet.google.com/abc-defg-hij");
   assert.match(r.json.receiptUrl, /^\/api\/guidance\/receipt\//);
+  assert.ok(["sent", "pending", "failed"].includes(r.json.emailStatus), "the popup is told whether the email went");
   assert.deepEqual(emails.map((e) => e.to), ["student", "admin"]);
   assert.ok(emails.every((e) => e.meet === "https://meet.google.com/abc-defg-hij"));
 
@@ -128,7 +129,7 @@ test("full booking: admin sets fee + Meet link, student pays, slot locks, emails
 
   // Receipt link works
   const pdf = await fetch(`http://127.0.0.1:${server.address().port}${(await post("/payments/verify", { razorpay_order_id: orderId, razorpay_payment_id: "pay_1", razorpay_signature: `ok:${orderId}:pay_1` })).json.receiptUrl || "/none"}`);
-  assert.ok([200, 404].includes(pdf.status));
+  assert.equal(pdf.status, 200, "an already-confirmed payment still gets a working receipt link");
 
   // Taken slot shows on the config
   const cfg2 = await (await fetch(`${api}/guidance/config`)).json();
@@ -165,6 +166,7 @@ test("failed payment releases the slot; failed emails can be retried from admin"
   emailFails = true;
   const v = await post("/payments/verify", { razorpay_order_id: o.json.order.id, razorpay_payment_id: "pay_2", razorpay_signature: `ok:${o.json.order.id}:pay_2` });
   assert.equal(v.json.status, "confirmed", "a paid booking is confirmed even when Gmail fails");
+  assert.equal(v.json.emailStatus, "failed", "the popup tells the student the email is still on its way");
   const booking = await GuidanceBooking.findOne({ paymentId: "pay_2" }).lean();
   assert.equal(booking.customerEmailStatus, "failed");
   emailFails = false;

@@ -1,4 +1,7 @@
-import { createGmailTransport } from "./gmailTransport.js";
+import { createGmailTransport, gmailApiConfigured } from "./gmailTransport.js";
+
+// Either Gmail sign-in works: the app password (SMTP) or the Gmail API token.
+const mailCredentials = () => Boolean(process.env.GMAIL_APP_PASSWORD || gmailApiConfigured());
 import { getAdminSiteOrigin, getPublicApiOrigin, getPublicSiteOrigin } from "../../config/siteOrigins.js";
 import { COMPANY } from "../../config/company.js";
 
@@ -295,7 +298,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
   const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
   const statuses = {};
   if (!channels.customer && !channels.admin) return statuses;
-  if (!configuredSender || !process.env.GMAIL_APP_PASSWORD) {
+  if (!configuredSender || !mailCredentials()) {
     if (channels.customer) statuses.customer = { status: "not_configured" };
     if (channels.admin) statuses.admin = { status: "not_configured" };
     return statuses;
@@ -383,7 +386,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
 
 export async function sendCourseScheduleEmail({ enrollment, course, cancelled = false, change = {} }) {
   const sender = process.env.GMAIL_USER?.trim();
-  const password = process.env.GMAIL_APP_PASSWORD;
+  const password = mailCredentials();
   if (!sender || !password) return { status: "not_configured" };
   let mailer;
   try { mailer = getTransporter(); } catch { return { status: "not_configured" }; }
@@ -402,7 +405,7 @@ export async function sendCourseScheduleEmail({ enrollment, course, cancelled = 
 
 export async function sendCourseReceiptLinkEmail({ enrollment, course, payment, pdfBuffer, url }) {
   const sender = process.env.GMAIL_USER?.trim();
-  const password = process.env.GMAIL_APP_PASSWORD;
+  const password = mailCredentials();
   if (!sender || !password || !url) return { status: "not_configured" };
   let mailer;
   try { mailer = getTransporter(); } catch { return { status: "not_configured" }; }
@@ -436,7 +439,7 @@ function newsletterShell(title, body) {
 
 export async function sendNewsletterConfirmationEmail({ email, token }) {
   const sender = process.env.GMAIL_USER?.trim();
-  if (!sender || !process.env.GMAIL_APP_PASSWORD) return { status: "not_configured" };
+  if (!sender || !mailCredentials()) return { status: "not_configured" };
   const origin = publicOrigin();
   if (!origin || !token) return { status: "not_configured" };
   let mailer; try { mailer = getTransporter(); } catch { return { status: "not_configured" }; }
@@ -449,7 +452,7 @@ export async function sendNewsletterConfirmationEmail({ email, token }) {
 
 export async function sendNewsletterWelcomeEmail({ email, websiteUrl, newsInsightsUrl, unsubscribeUrl, listUnsubscribeUrl = "" }) {
   const sender = process.env.GMAIL_USER?.trim();
-  if (!sender || !process.env.GMAIL_APP_PASSWORD) return { status: "not_configured" };
+  if (!sender || !mailCredentials()) return { status: "not_configured" };
   const origin = publicOrigin();
   if (!origin) return { status: "not_configured" };
   const allowedUrl = (value) => {
@@ -493,7 +496,7 @@ export async function sendNewsletterWelcomeEmail({ email, websiteUrl, newsInsigh
 
 export async function sendNewsletterAnnouncementEmail({ email, content, unsubscribeUrl, listUnsubscribeUrl = unsubscribeUrl }) {
   const sender = process.env.GMAIL_USER?.trim();
-  if (!sender || !process.env.GMAIL_APP_PASSWORD) return { status: "not_configured" };
+  if (!sender || !mailCredentials()) return { status: "not_configured" };
   const origin = publicOrigin();
   if (!origin || !unsubscribeUrl) return { status: "not_configured" };
   const allowedOrigin = (value) => { try { const url = new URL(value); const localDevelopmentUrl = process.env.NODE_ENV !== "production" && url.protocol === "http:" && ["localhost", "127.0.0.1", "::1"].includes(url.hostname.toLowerCase()); return (url.origin === origin || url.origin === new URL(getPublicApiOrigin()).origin) && (url.protocol === "https:" || localDevelopmentUrl); } catch { return false; } };
@@ -539,7 +542,7 @@ export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf
   const sender = process.env.GMAIL_USER?.trim();
   const adminRecipient = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
   const statuses = {};
-  if (!sender || !process.env.GMAIL_APP_PASSWORD) {
+  if (!sender || !mailCredentials()) {
     if (channels.customer) statuses.customer = { status: "not_configured" };
     if (channels.admin) statuses.admin = { status: "not_configured" };
     return statuses;
@@ -561,16 +564,28 @@ export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf
     const rows = [["Call", `1:1 Career Guidance (${booking.callMinutes} min)`], ["Date & time", `${slot} (IST)`], ["Google Meet", meet || "The link will be shared before the call"], ["Preparing for", booking.targetRole], ["Amount paid", amount], ["Reference", booking.reference], ["Payment ID", booking.paymentId]];
     statuses.customer = await mailer.sendMail({
       from: `"ProJenius" <${sender}>`, to: booking.student.email,
-      subject: `Your career guidance call is booked – ${slot}`,
-      text: [greetingFor(booking.student.name), "", "Your 1:1 career guidance call with ProJenius is confirmed.", "", ...rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", meet ? `Join here at the time above: ${meet}` : "", "Your payment receipt is attached as a PDF.", "", "Need to change the time? Call +91 89254 50473 or reply to this email.", "Team ProJenius"].filter((line) => line !== "").join("\n"),
+      subject: `Booking confirmed: 1:1 Career Guidance Call – ${slot} | ProJenius`,
+      text: [
+        greetingFor(booking.student.name),
+        "Thank you for booking a 1:1 career guidance call with ProJenius. We have received your payment and your slot is reserved.",
+        rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n"),
+        meet ? `Please join with this Google Meet link a few minutes before the scheduled time:\n${meet}` : "Your Google Meet link will be shared with you before the call.",
+        "To make the most of the session, keep your resume and your questions ready.",
+        invoicePdf ? "Your invoice and payment receipt are attached to this email as PDFs." : "Your payment receipt is attached to this email as a PDF.",
+        "Need to reschedule? Call or WhatsApp +91 89254 50473, or simply reply to this email.",
+        "Warm regards,\nTeam ProJenius",
+      ].join("\n\n"),
       html: paymentEmailHtml({
         eyebrow: "PROJENIUS · CAREER GUIDANCE",
-        title: "Your call is booked!",
+        title: "Your career guidance call is confirmed",
         greeting: greetingFor(booking.student.name),
-        intro: ["Your 1:1 career guidance call is confirmed. Join with the Google Meet link at the time below."],
+        intro: [
+          "Thank you for booking a 1:1 career guidance call with ProJenius. We have received your payment and your slot is reserved.",
+          meet ? "Please join with the Google Meet link a few minutes before the scheduled time. Keep your resume and your questions ready so we can make the most of the session." : "Your Google Meet link will be shared with you before the call. Keep your resume and your questions ready so we can make the most of the session.",
+        ],
         rows, receiptAttached: Boolean(receiptPdf || invoicePdf), attachedNote: invoicePdf ? "Your invoice and payment receipt (PDFs) are attached to this email." : undefined,
         button: meet ? { label: "Join Google Meet", href: meet } : null,
-        footer: ["Need to change the time? Call <a href=\"tel:+918925450473\" style=\"color:#0478a8\">+91 89254 50473</a> or reply to this email.", "Team ProJenius"],
+        footer: ["Need to reschedule? Call or WhatsApp <a href=\"tel:+918925450473\" style=\"color:#0478a8\">+91 89254 50473</a>, or simply reply to this email.", "Warm regards,<br>Team ProJenius"],
       }),
       attachments: receiptAttachment,
     }).then((r) => ({ status: "sent", messageId: r.messageId })).catch((error) => ({ status: "failed", error: getSafeError(error) }));
@@ -604,7 +619,7 @@ export async function sendGuidanceEmails({ booking, slot, receiptPdf, detailsPdf
 export async function sendSecurityAlertEmail({ email, attempts, ip, minutes }) {
   const sender = process.env.GMAIL_USER?.trim();
   const to = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
-  if (!sender || !process.env.GMAIL_APP_PASSWORD || !to) return { status: "not_configured" };
+  if (!sender || !mailCredentials() || !to) return { status: "not_configured" };
   try {
     const panel = adminPanelUrl();
     await getTransporter().sendMail({

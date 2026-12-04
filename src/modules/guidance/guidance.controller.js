@@ -28,6 +28,8 @@ const gateway = () => testGateway || getRazorpayClient();
 const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const lockKey = (date) => new Date(date).toISOString().slice(0, 16);
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+// What the student's popup says about their confirmation email: sent | pending | failed.
+const emailStatusOf = (b) => (b?.customerEmailStatus === "sent" ? "sent" : !b?.customerEmailStatus || b.customerEmailStatus === "pending" ? "pending" : "failed");
 const publicBooking = (b) => ({ reference: b.reference, status: b.status, slotStart: b.slotStart, slotLabel: b.slotLabel, amountMinor: b.amountMinor, student: { name: b.student.name, email: b.student.email }, meetLink: b.status === "confirmed" ? b.meetLink : undefined });
 
 /* Release holds that expired without payment, so the slot can be booked again. */
@@ -131,11 +133,18 @@ export async function verifyGuidancePayment(req, res, next) {
       ).lean().catch((error) => { if (error.code === 11000) return "slot_taken"; throw error; });
       if (updated === "slot_taken") return res.status(409).json({ error: "This slot was taken while you were paying. Our team will call you to pick a new time or refund you.", reference: booking.reference });
       if (updated) {
-        await sendBookingEmails(updated._id).catch(() => {});
-        return res.json({ status: "confirmed", booking: publicBooking(updated), receiptUrl: `/api/guidance/receipt/${token}` });
+        const mailed = await sendBookingEmails(updated._id).catch(() => null);
+        return res.json({ status: "confirmed", booking: publicBooking(updated), receiptUrl: `/api/guidance/receipt/${token}`, emailStatus: emailStatusOf(mailed || updated) });
       }
     }
     const fresh = await GuidanceBooking.findById(booking._id).lean();
+    // Already confirmed (usually by the Razorpay webhook a moment earlier):
+    // the signed payment proves this is the payer, so give them a receipt link.
+    if (fresh.status === "confirmed" && fresh.paymentId === paymentId) {
+      const token = crypto.randomBytes(32).toString("base64url");
+      await GuidanceBooking.updateOne({ _id: fresh._id }, { $set: { receiptTokenHash: hashToken(token), receiptTokenExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) } });
+      return res.json({ status: "confirmed", booking: publicBooking(fresh), receiptUrl: `/api/guidance/receipt/${token}`, emailStatus: emailStatusOf(fresh) });
+    }
     return res.json({ status: fresh.status, booking: publicBooking(fresh) });
   } catch (error) { return next(error); }
 }
