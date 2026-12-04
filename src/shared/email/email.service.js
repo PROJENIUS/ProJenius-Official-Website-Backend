@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { createGmailTransport } from "./gmailTransport.js";
 import { getAdminSiteOrigin, getPublicApiOrigin, getPublicSiteOrigin } from "../../config/siteOrigins.js";
 import { COMPANY } from "../../config/company.js";
 
@@ -19,18 +19,7 @@ function getTransporter() {
   if (testTransporter) return testTransporter;
   if (transporter) return transporter;
 
-  const user = process.env.GMAIL_USER;
-  const pass = process.env.GMAIL_APP_PASSWORD;
-
-  if (!user || !pass) {
-    throw new Error("GMAIL_USER and GMAIL_APP_PASSWORD are not configured.");
-  }
-
-  transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: { user, pass: pass.replace(/\s/g, "") },
-  });
-
+  transporter = createGmailTransport();
   return transporter;
 }
 

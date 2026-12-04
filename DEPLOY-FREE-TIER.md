@@ -15,6 +15,7 @@ Backend on **Render (free)**, website and admin on **Vercel (free)**, database o
 | `PUBLIC_API_ORIGIN` | `https://projenius-official-website-backend.onrender.com` |
 | `ADMIN_PANEL_URL` | optional; the admin link in emails (defaults to the Vercel admin URL) |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail address + a fresh 16-letter app password |
+| `GMAIL_OAUTH_REFRESH_TOKEN` (+ `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET`) | Required on the free plan, which blocks SMTP: run `node scripts/gmailAuthorize.js` once and paste the token |
 | `ADMIN_NOTIFICATION_EMAIL` | where new-enquiry / payment emails go |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | from the Razorpay dashboard |
 | `RAZORPAY_WEBHOOK_SECRET` | from the webhook you create (step 4) |

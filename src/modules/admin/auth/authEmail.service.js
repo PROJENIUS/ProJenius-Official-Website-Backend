@@ -1,14 +1,11 @@
-import nodemailer from "nodemailer";
+import { createGmailTransport } from "../../../shared/email/gmailTransport.js";
 
 let transporter;
 let testSender = null;
 
 function getTransporter() {
   if (transporter) return transporter;
-  const user = process.env.GMAIL_USER;
-  const pass = process.env.GMAIL_APP_PASSWORD;
-  if (!user || !pass) throw new Error("Mail service is not configured.");
-  transporter = nodemailer.createTransport({ service: "gmail", auth: { user, pass: pass.replace(/\s/g, "") } });
+  transporter = createGmailTransport();
   return transporter;
 }
 

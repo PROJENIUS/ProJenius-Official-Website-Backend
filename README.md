@@ -97,6 +97,7 @@ Optional or feature-specific names referenced by the backend:
 - `AUTH_DIAGNOSTICS`
 - `GMAIL_USER`
 - `GMAIL_APP_PASSWORD`
+- `GMAIL_OAUTH_REFRESH_TOKEN` (needed on Render: its free plan blocks SMTP ports, so mail goes through the Gmail API over HTTPS from the same Gmail account; create it once with `node scripts/gmailAuthorize.js`. Optional `GMAIL_OAUTH_CLIENT_ID` / `GMAIL_OAUTH_CLIENT_SECRET`, otherwise the `GOOGLE_OAUTH_*` client is used)
 - `ADMIN_NOTIFICATION_EMAIL`
 - `PRIVATE_UPLOAD_DIR`
 - `COMPANY_LOGO_PATH`
