@@ -39,6 +39,19 @@ const loginLimiter = rateLimit({
   },
 });
 
+// Per account, whatever the address: the visitor address seen behind
+// Render/Cloudflare can change between requests, so this caps password
+// guessing on one admin account at 20 wrong tries per 15 minutes.
+const loginAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `account|${String(req.body?.email || "").trim().toLowerCase().slice(0, 254)}`,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many login attempts for this account. Please wait 15 minutes or reset your password." },
+});
+
 const invitationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -59,7 +72,7 @@ const recoveryLimiter = rateLimit({
 router.get("/csrf", getCsrfToken);
 
 // SECTION: ADMIN LOGIN
-router.post("/login", loginLimiter, csrfProtection, loginAdmin);
+router.post("/login", loginLimiter, loginAccountLimiter, csrfProtection, loginAdmin);
 router.post("/invitations/accept", invitationLimiter, csrfProtection, acceptAdminInvitation);
 router.post("/password/forgot", recoveryLimiter, csrfProtection, requestPasswordReset);
 router.post("/password/reset", recoveryLimiter, csrfProtection, resetAdminPassword);

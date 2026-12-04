@@ -33,10 +33,12 @@ export function isValidName(value) {
   return (name.match(/\p{L}/gu) || []).length >= 2;
 }
 
-/* Email: something@domain.tld, at most 254 characters, no spaces. */
+/* Email: name@domain.tld, at most 254 characters. Only the characters real
+   addresses use, so "<script>…@x.com" or quotes/brackets are refused. */
+const EMAIL_RE = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 export function isValidEmail(value) {
   const email = String(value ?? "").trim();
-  return email.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(email);
+  return email.length <= 254 && email.indexOf("@") <= 64 && EMAIL_RE.test(email);
 }
 
 /* Short free-text answers (organisation, city, department, startup name…):

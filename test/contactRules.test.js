@@ -34,7 +34,7 @@ test("name: letters only, 2-60 characters, any script", () => {
 test("email and short text", () => {
   assert.equal(isValidEmail("someone@example.com"), true);
   assert.equal(isValidEmail("a.b+c@mail.co.in"), true);
-  for (const bad of ["someone@", "someone@example", "some one@example.com", "x@y.c", `${"a".repeat(250)}@b.com`]) assert.equal(isValidEmail(bad), false, bad);
+  for (const bad of ["someone@", "someone@example", "some one@example.com", "x@y.c", `${"a".repeat(250)}@b.com`, "<script>alert(1)</script>@x.com", "a\"b@x.com", "a..b@x.com", ".a@x.com", "a@-x.com", "a@x..com"]) assert.equal(isValidEmail(bad), false, bad);
   assert.equal(isValidShortText("PSNA College"), true);
   assert.equal(isValidShortText(""), true);
   assert.equal(isValidShortText("12345"), false);
