@@ -4,6 +4,7 @@ import { getCurrentCoursePolicy } from "../courses/courseContent.controller.js";
 import { LEGAL_DOCUMENT_DEFAULTS } from "./legalDocument.defaults.js";
 import LegalDocument from "./legalDocument.model.js";
 import { isExampleText } from "../../shared/utilities/exampleContent.js";
+import { LEGAL_LIMITS } from "./legalDocument.limits.js";
 
 const LEGAL_KEYS = new Set(Object.keys(LEGAL_DOCUMENT_DEFAULTS));
 
@@ -148,23 +149,23 @@ function validatePayload(body) {
   if (
     typeof body.title !== "string"
     || !body.title.trim()
-    || body.title.trim().length > 160
+    || body.title.trim().length > LEGAL_LIMITS.title
   ) {
-    return "Enter a title of no more than 160 characters.";
+    return `Enter a title of no more than ${LEGAL_LIMITS.title} characters.`;
   }
   if (
     typeof body.introduction !== "string"
     || !body.introduction.trim()
-    || body.introduction.trim().length > 4000
+    || body.introduction.trim().length > LEGAL_LIMITS.introduction
   ) {
-    return "Enter an introduction of no more than 4,000 characters.";
+    return `Enter an introduction of no more than ${LEGAL_LIMITS.introduction.toLocaleString("en-IN")} characters.`;
   }
   if (
     !Array.isArray(body.sections)
     || body.sections.length < 1
-    || body.sections.length > 20
+    || body.sections.length > LEGAL_LIMITS.maxSections
   ) {
-    return "Provide between 1 and 20 ordered sections.";
+    return `Provide between 1 and ${LEGAL_LIMITS.maxSections} ordered sections.`;
   }
 
   let totalCharacters = body.title.length + body.introduction.length;
@@ -186,10 +187,10 @@ function validatePayload(body) {
     if (
       typeof section.heading !== "string"
       || !section.heading.trim()
-      || section.heading.trim().length > 160
+      || section.heading.trim().length > LEGAL_LIMITS.heading
       || typeof section.body !== "string"
       || !section.body.trim()
-      || section.body.trim().length > 5000
+      || section.body.trim().length > LEGAL_LIMITS.body
       || section.order !== index
     ) {
       return "Section heading, body or order is invalid.";
@@ -198,7 +199,7 @@ function validatePayload(body) {
     totalCharacters += section.heading.length + section.body.length;
   }
 
-  if (totalCharacters > 60000) return "Document content is too large.";
+  if (totalCharacters > LEGAL_LIMITS.totalCharacters) return `The whole document is over ${LEGAL_LIMITS.totalCharacters.toLocaleString("en-IN")} characters.`;
   if (isExampleText(body.title) || body.sections.some((section) => isExampleText(section.heading))) {
     return "Replace the “EXAMPLE –” text with the real policy wording before saving: saving publishes this page.";
   }

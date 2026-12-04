@@ -370,3 +370,40 @@ test("legal documents require authorization, persist edits, and preserve course 
   });
   assert.equal(legacyAdminWrite.status, 409);
 });
+
+test("long legal documents save: 22+ long sections, big bodies, limits from one place", async () => {
+  const password = "Synthetic-Long-Legal-Editor-551!";
+  const editor = await Admin.create({
+    name: "Synthetic long-document editor",
+    email: `legal-long-${randomUUID()}@example.invalid`,
+    passwordHash: await hashPassword(password),
+    role: "admin",
+    permissions: ["legal:documents:view", "legal:documents:edit"],
+  });
+  const session = await login(editor, password);
+  const longBody = `${"ProJenius safeguards clause with detailed wording. ".repeat(400)}`.trim(); // ~20,000 characters
+  const document = {
+    title: "Terms & Conditions",
+    introduction: "These terms cover every ProJenius service.",
+    sections: Array.from({ length: 22 }, (_, order) => ({ heading: `Section ${order + 1}`, body: longBody, order })),
+  };
+  assert.ok(JSON.stringify(document).length > 400 * 1024, "the request is far above the old 100 KB limit");
+
+  const saved = await fetch(`${api}/api/legal/admin/terms`, { method: "PUT", headers: writeHeaders(session), body: JSON.stringify(document) });
+  assert.equal(saved.status, 200, await saved.clone().text());
+  const publicCopy = await (await fetch(`${api}/api/legal/terms`)).json();
+  assert.equal(publicCopy.item.sections.length, 22);
+  assert.equal(publicCopy.item.sections[21].body.length, longBody.length);
+
+  const tooMany = { ...document, sections: Array.from({ length: 101 }, (_, order) => ({ heading: `S${order}`, body: "Text.", order })) };
+  const refused = await fetch(`${api}/api/legal/admin/terms`, { method: "PUT", headers: writeHeaders(session), body: JSON.stringify(tooMany) });
+  assert.equal(refused.status, 400);
+  assert.match((await refused.json()).error, /between 1 and 100/);
+
+  // The bigger body is only for the signed-in legal save: anonymous requests
+  // are refused before the body is read, and other endpoints keep 100 KB.
+  const anonymousBig = await fetch(`${api}/api/legal/admin/terms`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(document) });
+  assert.equal(anonymousBig.status, 401);
+  const otherBig = await fetch(`${api}/api/contact/enquiries`, { method: "POST", headers: { "Content-Type": "application/json", Origin: ADMIN_ORIGIN }, body: JSON.stringify({ padding: "x".repeat(200 * 1024) }) });
+  assert.ok([400, 403, 413].includes(otherBig.status), `other endpoints still refuse big bodies (got ${otherBig.status})`);
+});

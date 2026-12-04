@@ -1,3 +1,4 @@
+import express from "express";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { authenticateAdmin } from "../../middleware/authenticateAdmin.js";
@@ -8,6 +9,7 @@ import {
   getPublicLegalDocument,
   saveAdminLegalDocument,
 } from "./legalDocuments.controller.js";
+import { LEGAL_SAVE_BODY_LIMIT } from "./legalDocument.limits.js";
 
 const router = Router();
 const legalWriteLimit = rateLimit({
@@ -28,6 +30,8 @@ router.put(
   authenticateAdmin,
   requirePermission("legal:documents:edit"),
   legalWriteLimit,
+  // Long documents: a larger body, read only after login and permission.
+  express.json({ limit: LEGAL_SAVE_BODY_LIMIT }),
   csrfProtection,
   saveAdminLegalDocument,
 );

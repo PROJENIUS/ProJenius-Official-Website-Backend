@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { LEGAL_LIMITS } from "./legalDocument.limits.js";
 
 const legalSectionSchema = new mongoose.Schema(
   {
@@ -6,13 +7,13 @@ const legalSectionSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 160,
+      maxlength: LEGAL_LIMITS.heading,
     },
     body: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 5000,
+      maxlength: LEGAL_LIMITS.body,
     },
     order: {
       type: Number,
@@ -34,13 +35,13 @@ const legalDocumentSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 160,
+      maxlength: LEGAL_LIMITS.title,
     },
     introduction: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 4000,
+      maxlength: LEGAL_LIMITS.introduction,
     },
     sections: {
       type: [legalSectionSchema],

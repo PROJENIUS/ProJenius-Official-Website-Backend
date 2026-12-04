@@ -110,7 +110,14 @@ app.post(
 );
 
 // SECTION: REQUEST BODY LIMIT
-app.use(express.json({ limit: "100kb" }));
+// 100 KB everywhere, except the admin legal-document save, which reads its
+// own larger body after login and permission checks (legalDocuments.routes.js).
+const defaultJsonParser = express.json({ limit: "100kb" });
+app.use((req, res, next) => (
+  req.method === "PUT" && /^\/api\/legal\/admin\/[^/]+$/.test(req.path)
+    ? next()
+    : defaultJsonParser(req, res, next)
+));
 
 // SECTION: GENERAL API RATE LIMIT
 app.use(
