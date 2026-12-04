@@ -48,7 +48,7 @@ test("course email outcomes are separate and PDF is attached while delivery is s
     assert.match(messages[0].subject, /Congratulations! You're enrolled in Synthetic Course/);
     assert.match(messages[0].html, /Synthetic Course/);
     assert.match(messages[1].subject, /New enrolment: Synthetic Student/);
-    assert.match(messages[1].html, /pro-jenius-admin-website-frontend\.vercel\.app/);
+    assert.match(messages[1].html, /official-admin\.projenius\.in/);
     assert.match(messages[1].text, /Admin login: https:\/\//);
   } finally {
     restore();

@@ -220,7 +220,10 @@ test("public catalogue, permission boundaries, checkout verification and durable
   assert.equal((await reissueResponse.json()).message.includes("If the registration details match"), true);
   for (let attempt = 0; attempt < 40 && receiptLinks.length === 0; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 25));
   assert.equal(receiptLinks.length, 1, "a matching request sends the secure replacement link through the notification stub");
-  receiptResponse = await fetch(receiptLinks[0].url);
+  // The emailed link is the website's receipt page; check its token against the API that page calls.
+  const emailedLink = new URL(receiptLinks[0].url);
+  assert.match(emailedLink.pathname, /^\/services\/courses\/receipt\/[A-Za-z0-9_-]{20,}$/);
+  receiptResponse = await fetch(`${endpoint}/receipt/${emailedLink.pathname.split("/").pop()}`);
   assert.equal(receiptResponse.status, 200);
   assert.equal((await Payment.findOne({ orderId: orderData.order.id })).status, "captured");
   assert.equal((await Payment.findOne({ orderId: orderData.order.id })).gatewayFeeMinor, 5000);

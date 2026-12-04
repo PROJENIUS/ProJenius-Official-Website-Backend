@@ -81,10 +81,10 @@ The site origin variables below have production defaults in the application. Set
 
 | Variable | Production value |
 | --- | --- |
-| `PUBLIC_SITE_ORIGIN` | `https://pro-jenius-official-website-fronten.vercel.app` |
-| `ADMIN_SITE_ORIGIN` | `https://pro-jenius-admin-website-frontend.vercel.app` |
+| `PUBLIC_SITE_ORIGIN` | `https://projenius.in` |
+| `ADMIN_SITE_ORIGIN` | `https://official-admin.projenius.in` |
 | `PUBLIC_API_ORIGIN` | `https://projenius-official-website-backend.onrender.com` |
-| `ADMIN_PANEL_URL` | `https://pro-jenius-admin-website-frontend.vercel.app/` |
+| `ADMIN_PANEL_URL` | `https://official-admin.projenius.in/` |
 
 Set these in the Render service's Environment settings. In the Vercel project settings, set `VITE_API_BASE_URL` to the backend URL and `VITE_SITE_URL` to the public site URL for the public website; set `VITE_ADMIN_API_URL` to the backend URL for the admin website. Redeploy each project after changing its environment variables. Local `.env` values can remain pointed at localhost for local development.
 

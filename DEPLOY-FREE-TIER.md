@@ -10,7 +10,7 @@ Backend on **Render (free)**, website and admin on **Vercel (free)**, database o
 | `TRUST_PROXY` | `1` (needed for secure login cookies and per-visitor rate limits behind Render) |
 | `MONGODB_URI` | Atlas connection string |
 | `SESSION_SECRET` | long random text (at least 32 characters) |
-| `ADMIN_SITE_ORIGIN` | `https://pro-jenius-admin-website-frontend.vercel.app` |
+| `ADMIN_SITE_ORIGIN` | `https://official-admin.projenius.in` |
 | `PUBLIC_SITE_ORIGIN` | the live website address (Vercel URL, later `https://projenius.in`) |
 | `PUBLIC_API_ORIGIN` | `https://projenius-official-website-backend.onrender.com` |
 | `ADMIN_PANEL_URL` | optional; the admin link in emails (defaults to the Vercel admin URL) |
