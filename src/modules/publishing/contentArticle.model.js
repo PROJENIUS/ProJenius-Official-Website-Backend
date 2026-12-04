@@ -23,8 +23,9 @@ const contentArticleSchema = new mongoose.Schema({
   contentType: { type: String, enum: ["news", "blog"], required: true, index: true },
   title: { type: String, required: true, trim: true, maxlength: 180 },
   slug: { type: String, required: true, lowercase: true, trim: true, maxlength: 190, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
-  summary: { type: String, required: true, trim: true, maxlength: 500 },
-  body: { type: String, required: true, maxlength: 50000 },
+  // Drafts may be half-written; published and scheduled articles need both.
+  summary: { type: String, required: function summaryNeeded() { return ["published", "scheduled"].includes(this.status); }, trim: true, maxlength: 500, default: "" },
+  body: { type: String, required: function bodyNeeded() { return ["published", "scheduled"].includes(this.status); }, maxlength: 50000, default: "" },
   images: { type: [imageSchema], default: [] },
   videos: { type: [videoSchema], default: [] },
   thumbnailFilename: { type: String, default: null, match: [/^[a-f\d-]{36}\.(png|jpe?g|webp)$/i, "Invalid thumbnail filename"] },

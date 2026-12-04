@@ -447,6 +447,22 @@ test("article validation enforces five images and allowlists HTTPS YouTube/Vimeo
   for (const invalid of ["http://youtu.be/AbCdEf12345", "https://youtube.com.attacker.invalid/watch?v=AbCdEf12345", "javascript:alert(1)", "https://vimeo.com.evil.invalid/1234"]) assert.throws(() => validateVideoUrl(invalid), { status: 400 });
 });
 
+test("drafts save half-written; publishing needs every reader-facing field", async () => {
+  const { validateArticle, missingForPublish } = await import("../src/modules/publishing/publishing.controller.js");
+  const draft = validateArticle({ contentType: "news", title: "Workshop at ABC College!" });
+  assert.equal(draft.status, "draft");
+  assert.equal(draft.slug, "workshop-at-abc-college", "slug comes from the title when left empty");
+  assert.equal(draft.summary, "");
+  assert.throws(() => validateArticle({ contentType: "news", title: "  " }), { status: 400, message: /Add a title/ });
+  assert.throws(() => validateArticle({ contentType: "news", title: "Half", status: "published" }), { status: 400, message: /Fill in the summary, article content before publishing/ });
+  assert.deepEqual(missingForPublish({ title: "T", slug: "t", summary: "S", body: "B" }), []);
+  const saved = await Article.create({ ...draft, slug: `draft-${randomUUID()}`, createdBy: new (await import("mongoose")).default.Types.ObjectId(), updatedBy: new (await import("mongoose")).default.Types.ObjectId() });
+  assert.equal(saved.status, "draft", "a half-written draft is stored");
+  saved.status = "published";
+  await assert.rejects(saved.save(), /summary|body/i, "the database refuses to publish it half-written");
+  await Article.deleteOne({ _id: saved._id });
+});
+
 test("expired delivery leases recover and public article output omits internal workflow fields", async () => {
   const source = await Article.create({ contentType: "news", title: "Public projection check", slug: `projection-${randomUUID()}`, summary: "Public summary", body: "Public article body", status: "published", publishedAt: new Date(), announcementStatus: "queued", scheduledAt: new Date(Date.now() + 60_000), createdBy: new (await import("mongoose")).default.Types.ObjectId(), updatedBy: new (await import("mongoose")).default.Types.ObjectId() });
   const subscriber = await Subscriber.create({ email: "lease-recovery@example.invalid", status: "active", confirmedAt: new Date(), consent: { source: "website-footer", acceptedAt: new Date() } });
