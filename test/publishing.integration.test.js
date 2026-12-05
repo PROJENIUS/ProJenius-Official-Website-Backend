@@ -567,6 +567,49 @@ test("subscriber administration filters active states and restricts removal to S
   assert.equal(invalid.status, 400);
 });
 
+test("only a Super Admin can delete an article, never a live one, and its queued campaign is cancelled", async () => {
+  // Only one Super Admin may exist: reuse it (an earlier test may have made it) with a known password.
+  const rootHash = await hashPassword("Synthetic-Delete-Root-71!");
+  let superAdmin = await Admin.findOne({ role: "superadmin" });
+  if (superAdmin) await Admin.updateOne({ _id: superAdmin._id }, { $set: { passwordHash: rootHash } });
+  else superAdmin = await Admin.create({ name: "Synthetic Delete Super Admin", email: `delete-root-${randomUUID()}@example.invalid`, passwordHash: rootHash, role: "superadmin", permissions: [] });
+  const editor = await Admin.create({ name: "Synthetic Delete Editor", email: `delete-editor-${randomUUID()}@example.invalid`, passwordHash: await hashPassword("Synthetic-Delete-Editor-72!"), role: "admin", permissions: ["publishing:articles:list", "publishing:articles:edit", "publishing:articles:archive"] });
+  async function login(admin, password) {
+    const origin = "http://localhost:5174";
+    const csrfResponse = await fetch(`${api}/api/admin/auth/csrf`, { headers: { Origin: origin } });
+    const csrfCookie = csrfResponse.headers.get("set-cookie").split(";")[0];
+    const { csrfToken } = await csrfResponse.json();
+    const response = await fetch(`${api}/api/admin/auth/login`, { method: "POST", headers: { Origin: origin, Cookie: csrfCookie, "Content-Type": "application/json", "X-CSRF-Token": csrfToken }, body: JSON.stringify({ email: admin.email, password }) });
+    assert.equal(response.status, 200);
+    return { cookie: response.headers.get("set-cookie").split(";")[0], csrfToken: (await response.json()).csrfToken, origin };
+  }
+  const del = (session, id) => fetch(`${api}/api/admin/articles/${id}`, { method: "DELETE", headers: { Origin: session.origin, Cookie: session.cookie, "X-CSRF-Token": session.csrfToken } });
+  const live = await Article.create({ contentType: "news", title: "Live article", slug: `delete-live-${randomUUID()}`, summary: "Summary", body: "Body", status: "published", publishedAt: new Date(), createdBy: superAdmin._id, updatedBy: superAdmin._id });
+  const old = await Article.create({ contentType: "news", title: "Duplicate article", slug: `delete-old-${randomUUID()}`, summary: "Summary", body: "Body", status: "unpublished", createdBy: superAdmin._id, updatedBy: superAdmin._id });
+  const campaign = await Campaign.create({ idempotencyKey: `delete-article-${randomUUID()}`, type: "news", sourceId: old._id, titleSnapshot: old.title, summarySnapshot: old.summary, urlSnapshot: "https://example.invalid/news/duplicate" });
+  const subscriber = await Subscriber.create({ email: `delete-${randomUUID()}@example.invalid`, status: "active", confirmedAt: new Date(), consent: { acceptedAt: new Date(), source: "website-footer" } });
+  const delivery = await Delivery.create({ campaignId: campaign._id, subscriberId: subscriber._id, status: "queued" });
+
+  const editorSession = await login(editor, "Synthetic-Delete-Editor-72!");
+  assert.equal((await del(editorSession, old._id)).status, 403, "a regular Admin cannot delete, even with edit and archive permissions");
+  const rootSession = await login(superAdmin, "Synthetic-Delete-Root-71!");
+  const liveResponse = await del(rootSession, live._id);
+  assert.equal(liveResponse.status, 409, "a live article must be unpublished or archived first");
+  assert.match((await liveResponse.json()).error, /Unpublish or archive it first/);
+  assert.ok(await Article.exists({ _id: live._id }));
+
+  const deleted = await del(rootSession, old._id);
+  assert.equal(deleted.status, 200);
+  assert.equal((await deleted.json()).item.cancelledCampaigns, 1);
+  assert.equal(await Article.exists({ _id: old._id }), null, "the article is gone");
+  assert.equal((await Campaign.findById(campaign._id)).status, "cancelled", "its unsent announcement is cancelled");
+  assert.equal((await Delivery.findById(delivery._id)).status, "suppressed");
+  assert.equal(await AdminAudit.countDocuments({ actorId: superAdmin._id, action: "publishing.article.deleted" }), 1, "the delete is in the activity log");
+  assert.equal((await del(rootSession, old._id)).status, 404);
+  assert.equal((await del(rootSession, "not-an-id")).status, 400);
+  await Article.deleteOne({ _id: live._id });
+});
+
 test("article list permission returns summaries while details require view or edit permission", async () => {
   const admin = await Admin.create({ name: "Synthetic Publisher", email: "publisher@example.invalid", passwordHash: await hashPassword("Synthetic-Publisher-Password-92!"), role: "admin", permissions: ["publishing:articles:list"] });
   const article = await Article.create({ contentType: "blog", title: "Permission projection", slug: `permission-${randomUUID()}`, summary: "Summary only", body: "Private detail content", category: "Operations", tags: ["synthetic"], status: "draft", announcementStatus: "not_eligible", createdBy: admin._id, updatedBy: admin._id });

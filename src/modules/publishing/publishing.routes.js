@@ -5,7 +5,7 @@ import multer from "multer";
 import { authenticateAdmin } from "../../middleware/authenticateAdmin.js";
 import { csrfProtection } from "../../middleware/csrfProtection.js";
 import { requireAnyPermission, requirePermission, requireSuperAdmin } from "../admin/management/permissions.js";
-import { subscribe, confirm, unsubscribe, publicList, publicUnifiedList, publicCategories, publicDetail, uploadImage, publicAsset, publicMedia, adminAsset, adminList, adminGet, createArticle, updateArticle, publishNow, changeArticleState, announceAgain, adminStats, adminSubscribers, adminRemoveSubscriber, adminRetryWelcomeEmail, adminCampaigns, adminDeliveries, retryCampaign, cancelCampaign } from "./publishing.controller.js";
+import { subscribe, confirm, unsubscribe, publicList, publicUnifiedList, publicCategories, publicDetail, uploadImage, publicAsset, publicMedia, adminAsset, adminList, adminGet, createArticle, updateArticle, publishNow, changeArticleState, deleteArticle, announceAgain, adminStats, adminSubscribers, adminRemoveSubscriber, adminRetryWelcomeEmail, adminCampaigns, adminDeliveries, retryCampaign, cancelCampaign } from "./publishing.controller.js";
 
 const router = Router();
 const limiter = (limit) => rateLimit({ windowMs: 15 * 60 * 1000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { error: "Too many requests. Please try again later." } });
@@ -33,6 +33,7 @@ router.post("/admin/articles", csrfProtection, requirePermission("publishing:art
 router.patch("/admin/articles/:id", csrfProtection, requirePermission("publishing:articles:edit"), updateArticle);
 router.post("/admin/articles/:id/publish", csrfProtection, requirePermission("publishing:articles:publish"), publishNow);
 router.patch("/admin/articles/:id/state", csrfProtection, (req, res, next) => { const permission = { schedule: "publishing:articles:schedule", unpublish: "publishing:articles:publish", archive: "publishing:articles:archive" }[req.body?.action]; if (!permission) return res.status(400).json({ error: "Article action is invalid." }); return requirePermission(permission)(req, res, next); }, changeArticleState);
+router.delete("/admin/articles/:id", csrfProtection, requireSuperAdmin, deleteArticle);
 router.post("/admin/articles/:id/announce", csrfProtection, requirePermission("publishing:campaigns:create"), announceAgain);
 router.post("/admin/articles/image", csrfProtection, requirePermission("publishing:articles:uploadImage"), upload, uploadImage);
 router.get("/admin/newsletter/stats", requirePermission("newsletter:subscribers:view"), adminStats);
