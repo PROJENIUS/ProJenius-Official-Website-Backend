@@ -119,20 +119,6 @@ app.use((req, res, next) => (
     : defaultJsonParser(req, res, next)
 ));
 
-// SECTION: GENERAL API RATE LIMIT
-app.use(
-  "/api",
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 300,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    message: {
-      error: "Too many requests. Please try again later.",
-    },
-  })
-);
-
 // SECTION: SESSION CONFIGURATION
 const sessionStore = process.env.NODE_ENV === "test"
   ? new session.MemoryStore()
@@ -160,6 +146,25 @@ app.use(
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 1000,
+    },
+  })
+);
+
+// SECTION: GENERAL API RATE LIMIT
+// Runs after the session is read: a signed-in admin (a session the server
+// itself issued, so it cannot be faked) is not counted here. One admin page
+// makes several calls plus a check every minute, and an office shares one IP;
+// counting them locked staff out mid-work. Sign-in has its own limits.
+app.use(
+  "/api",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    skip: (req) => Boolean(req.session?.adminId),
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      error: "Too many requests. Please try again later.",
     },
   })
 );
