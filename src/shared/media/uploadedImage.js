@@ -5,7 +5,6 @@
    how large it is in pixels.
 ========================================================= */
 
-import path from "node:path";
 import { imageDimensions } from "./imageDimensions.js";
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -24,8 +23,11 @@ export function inspectUploadedImage(file) {
   if (!file || !Buffer.isBuffer(file.buffer) || file.size < 1 || file.size > MAX_IMAGE_BYTES) {
     return { error: "Select an image up to 5 MB." };
   }
-  const extension = path.extname(String(file.originalname || "")).slice(1).toLowerCase();
-  const type = IMAGE_TYPES.find((entry) => entry.mime === file.mimetype && entry.extensions.includes(extension) && entry.check(file.buffer));
+  // The bytes decide the type. Browsers label files from the computer's
+  // settings: on some Windows PCs a .webp arrives as
+  // "application/octet-stream", and renamed photos carry the wrong
+  // extension. The file is stored under the detected type either way.
+  const type = IMAGE_TYPES.find((entry) => entry.check(file.buffer));
   if (!type) return { error: "Only valid PNG, JPEG or WebP images are supported." };
   const size = imageDimensions(file.buffer, type.mime);
   if (!size) return { error: "The image could not be read. Export it again as PNG, JPEG or WebP." };

@@ -605,12 +605,16 @@ test("public detail returns persisted structured content, published reviews, rel
   assert.equal(item.faqs[0].answer, "Common answer", "the shared question is deduplicated in favor of the common FAQ");
 });
 
-test("course images require an allowed extension, MIME type and matching file signature", async () => {
+test("course images are typed by their bytes, not the browser label or file name", async () => {
   const { detectCourseImageType } = await import("../src/modules/courses/courses.controller.js");
   const png = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x00]);
   assert.equal(detectCourseImageType({ originalname: "cover.png", mimetype: "image/png", size: png.length, buffer: png }).ext, "png");
-  assert.equal(detectCourseImageType({ originalname: "cover.exe", mimetype: "image/png", size: png.length, buffer: png }), null);
-  assert.equal(detectCourseImageType({ originalname: "cover.png", mimetype: "image/jpeg", size: png.length, buffer: png }), null);
+  // Windows browsers may send a .webp as application/octet-stream; the bytes decide.
+  assert.equal(detectCourseImageType({ originalname: "cover.PNG", mimetype: "application/octet-stream", size: png.length, buffer: png }).ext, "png");
+  const webp = Buffer.from("RIFF    WEBPVP8 ", "latin1");
+  assert.equal(detectCourseImageType({ originalname: "photo.webp", mimetype: "application/octet-stream", size: webp.length, buffer: webp }).ext, "webp");
+  const notImage = Buffer.from("MZ not an image at all");
+  assert.equal(detectCourseImageType({ originalname: "cover.png", mimetype: "image/png", size: notImage.length, buffer: notImage }), null);
   assert.equal(detectCourseImageType({ originalname: "oversized.png", mimetype: "image/png", size: 5 * 1024 * 1024 + 1, buffer: png }), null);
 });
 

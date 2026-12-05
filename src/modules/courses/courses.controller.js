@@ -48,13 +48,13 @@ function dateRange(query) {
 }
 export function detectCourseImageType(file) {
   if (!file || !Buffer.isBuffer(file.buffer) || !Number.isSafeInteger(file.size) || file.size < 12 || file.size > 5 * 1024 * 1024) return null;
-  const extension = path.extname(String(file.originalname || "")).toLowerCase();
   const signatures = [
     { mime: "image/png", exts: [".png"], ext: "png", sig: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
     { mime: "image/jpeg", exts: [".jpg", ".jpeg"], ext: "jpg", sig: [0xff, 0xd8, 0xff] },
     { mime: "image/webp", exts: [".webp"], ext: "webp", sig: [0x52, 0x49, 0x46, 0x46] },
   ];
-  return signatures.find((type) => type.mime === file.mimetype && type.exts.includes(extension) && type.sig.every((byte, index) => file.buffer[index] === byte) && (type.mime !== "image/webp" || file.buffer.toString("ascii", 8, 12) === "WEBP")) || null;
+  // The bytes decide the type (browsers may mislabel .webp on Windows).
+  return signatures.find((type) => type.sig.every((byte, index) => file.buffer[index] === byte) && (type.mime !== "image/webp" || file.buffer.toString("ascii", 8, 12) === "WEBP")) || null;
 }
 export function canTransitionCourse(status, action) { return COURSE_TRANSITIONS[action]?.includes(status) || false; }
 

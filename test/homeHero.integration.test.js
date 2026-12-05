@@ -191,7 +191,7 @@ test("Home Hero: permissions, validation, images, conflicts and public output", 
   assert.equal((await upload(editor, webp(1200, 800))).status, 400, "too small");
   assert.match((await (await upload(editor, webp(2400, 1000))).json()).error, /3:2 and 16:9/, "too wide");
   assert.equal((await upload(editor, Buffer.from("<svg></svg>"), "hero.svg", "image/svg+xml")).status, 400);
-  assert.equal((await upload(editor, webp(1920, 1200), "hero.jpg", "image/jpeg")).status, 400, "name and bytes must agree");
+  assert.match((await (await upload(editor, png(1920, 1200), "hero.webp", "image/webp")).json()).error, /WebP/, "the bytes decide: a PNG renamed .webp is still refused");
   const uploaded = await upload(editor, webp(1920, 1200));
   assert.equal(uploaded.status, 201);
   const image = (await uploaded.json()).item;
