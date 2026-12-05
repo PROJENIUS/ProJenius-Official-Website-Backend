@@ -6,6 +6,7 @@ import { authenticateAdmin } from "../../middleware/authenticateAdmin.js";
 import { csrfProtection } from "../../middleware/csrfProtection.js";
 import { requireAnyPermission, requirePermission, requireSuperAdmin } from "../admin/management/permissions.js";
 import { subscribe, confirm, unsubscribe, publicList, publicUnifiedList, publicCategories, publicDetail, uploadImage, publicAsset, publicMedia, adminAsset, adminList, adminGet, createArticle, updateArticle, publishNow, changeArticleState, deleteArticle, announceAgain, adminStats, adminSubscribers, adminRemoveSubscriber, adminRetryWelcomeEmail, adminCampaigns, adminDeliveries, retryCampaign, cancelCampaign } from "./publishing.controller.js";
+import { publicHomeHighlights, saveHomeHighlightsOrder } from "./homeHighlights.js";
 
 const router = Router();
 const limiter = (limit) => rateLimit({ windowMs: 15 * 60 * 1000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { error: "Too many requests. Please try again later." } });
@@ -16,6 +17,7 @@ router.post("/newsletter/confirm", limiter(20), confirm);
 router.post("/newsletter/unsubscribe", limiter(20), express.urlencoded({ extended: false, limit: "2kb" }), unsubscribe);
 router.get("/news/assets/:filename", publicAsset);
 router.get("/media/:mediaId", publicMedia);
+router.get("/home-highlights", publicHomeHighlights);
 router.get("/news", publicUnifiedList);
 router.get("/news/categories", publicCategories);
 router.get("/news/:type", publicList);
@@ -34,6 +36,7 @@ router.patch("/admin/articles/:id", csrfProtection, requirePermission("publishin
 router.post("/admin/articles/:id/publish", csrfProtection, requirePermission("publishing:articles:publish"), publishNow);
 router.patch("/admin/articles/:id/state", csrfProtection, (req, res, next) => { const permission = { schedule: "publishing:articles:schedule", unpublish: "publishing:articles:publish", archive: "publishing:articles:archive" }[req.body?.action]; if (!permission) return res.status(400).json({ error: "Article action is invalid." }); return requirePermission(permission)(req, res, next); }, changeArticleState);
 router.delete("/admin/articles/:id", csrfProtection, requireSuperAdmin, deleteArticle);
+router.put("/admin/home-highlights", csrfProtection, requirePermission("publishing:articles:publish"), saveHomeHighlightsOrder);
 router.post("/admin/articles/:id/announce", csrfProtection, requirePermission("publishing:campaigns:create"), announceAgain);
 router.post("/admin/articles/image", csrfProtection, requirePermission("publishing:articles:uploadImage"), upload, uploadImage);
 router.get("/admin/newsletter/stats", requirePermission("newsletter:subscribers:view"), adminStats);

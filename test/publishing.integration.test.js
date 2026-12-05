@@ -610,6 +610,59 @@ test("only a Super Admin can delete an article, never a live one, and its queued
   await Article.deleteOne({ _id: live._id });
 });
 
+test("home Highlights order: rules for new, kept and missing cards", async () => {
+  const { arrangeHomeRow, validateHomeOrder, BUILT_IN_KEYS } = await import("../src/modules/publishing/homeHighlights.js");
+  const a = { _id: "a".repeat(24) }, b = { _id: "b".repeat(24) }, c = { _id: "c".repeat(24) };
+  const key = (x) => `article:${x._id}`;
+  assert.deepEqual(arrangeHomeRow([a, b], []), [key(a), key(b), ...BUILT_IN_KEYS], "no saved order: newest articles, then the built-in cards");
+  const saved = ["builtin:explore-startup", key(b), key(a), "article:" + "d".repeat(24)];
+  assert.deepEqual(arrangeHomeRow([c, a, b], saved), [key(c), "builtin:explore-startup", key(b), key(a), "builtin:explore-news", "builtin:explore-courses", "builtin:explore-workshops"], "a new article opens the row; a gone article is skipped; unsaved built-ins follow");
+  assert.equal(validateHomeOrder([key(a), key(a)]), "Each card may appear only once.");
+  assert.match(validateHomeOrder(["builtin:hacked"]), /does not exist/);
+  assert.match(validateHomeOrder("nope"), /list/);
+  assert.equal(validateHomeOrder([]), null);
+});
+
+test("home Highlights order is saved by publishers and followed by the public row", async () => {
+  const pass = "Synthetic-Home-Order-81!";
+  const publisher = await Admin.create({ name: "Synthetic Home Publisher", email: `home-pub-${randomUUID()}@example.invalid`, passwordHash: await hashPassword(pass), role: "admin", permissions: ["publishing:articles:list", "publishing:articles:publish"] });
+  const viewer = await Admin.create({ name: "Synthetic Home Viewer", email: `home-view-${randomUUID()}@example.invalid`, passwordHash: await hashPassword(pass), role: "admin", permissions: ["publishing:articles:list"] });
+  async function login(admin) {
+    const origin = "http://localhost:5174";
+    const csrfResponse = await fetch(`${api}/api/admin/auth/csrf`, { headers: { Origin: origin } });
+    const csrfCookie = csrfResponse.headers.get("set-cookie").split(";")[0];
+    const { csrfToken } = await csrfResponse.json();
+    const response = await fetch(`${api}/api/admin/auth/login`, { method: "POST", headers: { Origin: origin, Cookie: csrfCookie, "Content-Type": "application/json", "X-CSRF-Token": csrfToken }, body: JSON.stringify({ email: admin.email, password: pass }) });
+    assert.equal(response.status, 200);
+    return { cookie: response.headers.get("set-cookie").split(";")[0], csrfToken: (await response.json()).csrfToken, origin };
+  }
+  const put = (session, order) => fetch(`${api}/api/admin/home-highlights`, { method: "PUT", headers: { Origin: session.origin, Cookie: session.cookie, "X-CSRF-Token": session.csrfToken, "Content-Type": "application/json" }, body: JSON.stringify({ order }) });
+  const row = async () => (await fetch(`${api}/api/home-highlights`)).json();
+  const older = await Article.create({ contentType: "news", title: "Home order older", slug: `home-older-${randomUUID()}`, summary: "Summary", body: "Body", status: "published", publishedAt: new Date(Date.now() - 1000), createdBy: publisher._id, updatedBy: publisher._id });
+  const newer = await Article.create({ contentType: "news", title: "Home order newer", slug: `home-newer-${randomUUID()}`, summary: "Summary", body: "Body", status: "published", publishedAt: new Date(), createdBy: publisher._id, updatedBy: publisher._id });
+  const ko = `article:${older._id}`, kn = `article:${newer._id}`;
+  let body = await row();
+  assert.ok(body.layout.indexOf(kn) < body.layout.indexOf(ko), "default: newest first");
+  assert.equal(body.layout.at(-1), "builtin:explore-startup", "default: built-in cards last");
+  assert.ok(body.items.some((item) => item.key === kn && item.title === "Home order newer"));
+
+  assert.equal((await put(await login(viewer), [ko, kn])).status, 403, "only publishers may reorder");
+  const session = await login(publisher);
+  assert.equal((await put(session, ["builtin:nope"])).status, 400);
+  const saved = await put(session, ["builtin:explore-courses", ko, kn]);
+  assert.equal(saved.status, 200);
+  body = await row();
+  const mine = body.layout.filter((key) => [ko, kn, "builtin:explore-courses"].includes(key));
+  assert.deepEqual(mine, ["builtin:explore-courses", ko, kn], "the public row follows the saved order");
+  assert.equal(body.custom, true);
+  assert.ok(await AdminAudit.exists({ action: "publishing.home.reordered", actorId: publisher._id }));
+
+  assert.equal((await put(session, [])).status, 200, "reset");
+  body = await row();
+  assert.equal(body.custom, false);
+  assert.ok(body.layout.indexOf(kn) < body.layout.indexOf(ko), "reset: newest first again");
+});
+
 test("article list permission returns summaries while details require view or edit permission", async () => {
   const admin = await Admin.create({ name: "Synthetic Publisher", email: "publisher@example.invalid", passwordHash: await hashPassword("Synthetic-Publisher-Password-92!"), role: "admin", permissions: ["publishing:articles:list"] });
   const article = await Article.create({ contentType: "blog", title: "Permission projection", slug: `permission-${randomUUID()}`, summary: "Summary only", body: "Private detail content", category: "Operations", tags: ["synthetic"], status: "draft", announcementStatus: "not_eligible", createdBy: admin._id, updatedBy: admin._id });
