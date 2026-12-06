@@ -91,6 +91,11 @@ const courseSchema = new mongoose.Schema({
   publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
   scheduleAuditPending: { type: Boolean, default: false, select: false },
   archivedAt: { type: Date, default: null },
+  // Saved-but-not-live edits of a live or scheduled course ("Save draft").
+  // Never sent to the public website; "Save & update website" applies them.
+  draftChanges: { type: mongoose.Schema.Types.Mixed, default: null, select: false },
+  draftSavedAt: { type: Date, default: null, select: false },
+  draftSavedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null, select: false },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", required: true },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", required: true },
 }, { timestamps: true, strict: "throw" });

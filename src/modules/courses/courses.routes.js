@@ -9,7 +9,7 @@ import {
   adminCourseImage, adminGetCourse, adminListCourses, listCourseScheduleHistory, changeCourseState, courseAnalytics, createCourse,
   createPaymentOrder, exportCourseReport, listCourseEnrollments, listCoursePayments, recordPaymentFailure,
   listCourseRefunds, downloadCourseReceipt, publicCourseAsset, publicCourseDetail, publicListCourses,
-  updateCourse, uploadCourseImage, verifyCheckoutPayment, getCourseEnrollment,
+  updateCourse, uploadCourseImage, saveCourseDraft, discardCourseDraft, verifyCheckoutPayment, getCourseEnrollment,
   retryCoursePaymentNotifications,
   listCourseNotifications, retryCourseNotification,
   downloadPublicCourseReceipt, requestCourseReceiptLink,
@@ -50,6 +50,8 @@ router.post("/admin/courses", requirePermission("courses:create"), csrfProtectio
 router.patch("/admin/courses/:id", csrfProtection, (req, res, next) => {
   return requirePermission(courseUpdatePermission(req.body))(req, res, next);
 }, updateCourse);
+router.put("/admin/courses/:id/draft", csrfProtection, (req, res, next) => requirePermission(courseUpdatePermission(req.body))(req, res, next), saveCourseDraft);
+router.delete("/admin/courses/:id/draft", requirePermission("courses:edit"), csrfProtection, discardCourseDraft);
 router.post("/admin/courses/:id/image", requirePermission("courses:uploadImage"), csrfProtection, imageUpload, uploadCourseImage);
 router.patch("/admin/courses/:id/state", csrfProtection, (req, res, next) => {
   const permission = { publish: "courses:publish", schedule: "courses:schedule", unpublish: "courses:unpublish", archive: "courses:archive" }[req.body?.action];

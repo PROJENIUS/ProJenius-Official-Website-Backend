@@ -656,3 +656,46 @@ test("Premium eligibility metadata persists independently of payment/access stat
   assert.equal(saved.listPriceMinor, 12000);
   assert.equal(saved.priceMinor, 10000);
 });
+
+test("Save draft on a live course keeps the website unchanged until Save & update website", async () => {
+  const { saveCourseDraft, discardCourseDraft, updateCourse, adminListCourses } = await import("../src/modules/courses/courses.controller.js");
+  const invoke = async (controller, req) => {
+    let status = 200, body;
+    await controller({ query: {}, ...req }, { status(value) { status = value; return this; }, json(value) { body = value; return this; } }, (error) => { throw error; });
+    return { status, body };
+  };
+  const admin = { id: new mongoose.Types.ObjectId().toString(), role: "admin", permissions: ["courses:list", "courses:view", "courses:edit"] };
+  const live = await Course.create({ title: "Live draft course", slug: `live-draft-${randomUUID()}`, shortDescription: "Live summary", description: "Live details.", category: "Synthetic QA", duration: "2 weeks", deliveryMode: "online", priceMinor: 10000, currency: "INR", status: "published", publishedAt: new Date(Date.now() - 1000), createdBy: admin.id, updatedBy: admin.id });
+
+  const saved = await invoke(saveCourseDraft, { params: { id: String(live._id) }, body: { title: "Live draft course", shortDescription: "Draft summary" }, admin });
+  assert.equal(saved.status, 200);
+  assert.ok(saved.body.item.draftSavedAt, "the draft time is returned");
+
+  const publicBefore = await (await fetch(`${endpoint}/slug/${live.slug}`)).json();
+  assert.equal(publicBefore.item.shortDescription, "Live summary", "the website still shows the live text");
+  assert.equal(publicBefore.item.draftChanges, undefined, "draft changes never reach the public API");
+  assert.equal(publicBefore.item.draftSavedAt, undefined);
+
+  const drafts = await invoke(adminListCourses, { query: { status: "draft", limit: "50" }, admin });
+  const listed = drafts.body.items.find((item) => String(item._id) === String(live._id));
+  assert.ok(listed, "a live course with a saved draft appears under the Draft filter");
+  assert.equal(listed.status, "published");
+  assert.equal(listed.draftChanges.shortDescription, "Draft summary", "the editor can reopen the draft");
+
+  const notLive = await Course.create({ title: "Plain draft", slug: `plain-draft-${randomUUID()}`, shortDescription: "x", description: "x", category: "Synthetic QA", duration: "1 week", deliveryMode: "online", priceMinor: 10000, currency: "INR", createdBy: admin.id, updatedBy: admin.id });
+  assert.equal((await invoke(saveCourseDraft, { params: { id: String(notLive._id) }, body: { title: "Plain draft" }, admin })).status, 409, "an unpublished draft course saves normally instead");
+
+  const applied = await invoke(updateCourse, { params: { id: String(live._id) }, query: { clearDraft: "1" }, body: { shortDescription: "Draft summary" }, admin });
+  assert.equal(applied.status, 200);
+  const publicAfter = await (await fetch(`${endpoint}/slug/${live.slug}`)).json();
+  assert.equal(publicAfter.item.shortDescription, "Draft summary", "Save & update website puts the draft live");
+  const stored = await Course.findById(live._id).select("+draftChanges +draftSavedAt").lean();
+  assert.equal(stored.draftChanges, null, "the used draft is cleared");
+  assert.equal(stored.draftSavedAt, null);
+
+  await invoke(saveCourseDraft, { params: { id: String(live._id) }, body: { shortDescription: "Second draft" }, admin });
+  assert.equal((await invoke(discardCourseDraft, { params: { id: String(live._id) }, admin })).status, 200);
+  const discarded = await Course.findById(live._id).select("+draftChanges +draftSavedAt").lean();
+  assert.equal(discarded.draftSavedAt, null, "Discard draft removes it");
+  assert.equal(discarded.shortDescription, "Draft summary", "discarding never touches the live course");
+});

@@ -7,7 +7,7 @@ import mongoose from "mongoose";
 // One settings document: fee, Google Meet link and the daily fixed slots.
 const settingsSchema = new mongoose.Schema({
   key: { type: String, default: "default", unique: true },
-  feeMinor: { type: Number, default: 9900, min: 100, validate: Number.isSafeInteger },
+  feeMinor: { type: Number, default: 19900, min: 100, validate: Number.isSafeInteger },
   meetLink: { type: String, default: "", maxlength: 300 },
   slotTimes: { type: [String], default: ["10:00", "14:30", "16:00", "18:00"] },
   callMinutes: { type: Number, default: 30, min: 10, max: 180 },

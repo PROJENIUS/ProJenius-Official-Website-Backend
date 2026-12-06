@@ -181,19 +181,22 @@ export async function adminListCourses(req, res, next) {
     const filter = {};
     if (req.query.status) {
       if (!["draft", "scheduled", "published", "unpublished", "archived"].includes(req.query.status)) return res.status(400).json({ error: "Invalid course status." });
-      filter.status = req.query.status;
+      // "Draft" also lists live courses that have saved draft changes.
+      if (req.query.status === "draft") filter.$and = [{ $or: [{ status: "draft" }, { draftSavedAt: { $ne: null } }] }];
+      else filter.status = req.query.status;
     } else filter.status = { $ne: "archived" };
     if (req.query.search) {
       if (typeof req.query.search !== "string" || req.query.search.length > 100) return res.status(400).json({ error: "Course search is invalid." });
       const match = new RegExp(escapeRegex(req.query.search.trim()), "i");
       filter.$or = [{ title: match }, { slug: match }, { category: match }];
     }
-    const [items, total] = await Promise.all([Course.find(filter).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Course.countDocuments(filter)]);
+    const [items, total] = await Promise.all([Course.find(filter).select("+draftChanges +draftSavedAt").sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Course.countDocuments(filter)]);
     const canSeePrivate = req.admin.role === "superadmin" || req.admin.permissions?.includes("courses:view");
     const visibleItems = items.map((source) => {
       const item = { ...source };
-      if (req.admin.role !== "superadmin" && !req.admin.permissions?.includes("courses:analytics:view")) delete item.internalCostMinor;
+      if (req.admin.role !== "superadmin" && !req.admin.permissions?.includes("courses:analytics:view")) { delete item.internalCostMinor; if (item.draftChanges) item.draftChanges = { ...item.draftChanges, internalCostMinor: undefined }; }
       if (!canSeePrivate) {
+        delete item.draftChanges;
         delete item.deliveryDetails;
         item.batches = (item.batches || []).map((batch) => ({ ...batch, sessions: (batch.sessions || []).map((session) => {
           const safe = { ...session };
@@ -204,6 +207,33 @@ export async function adminListCourses(req, res, next) {
       return item;
     });
     return res.json({ items: visibleItems, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  } catch (error) { return next(error); }
+}
+/* Save draft: keep edits of a live or scheduled course without changing the website. */
+export async function saveCourseDraft(req, res, next) {
+  if (!idValid(req.params.id)) return res.status(400).json({ error: "Invalid course ID." });
+  try {
+    const item = await Course.findById(req.params.id);
+    if (!item) return res.status(404).json({ error: "Course not found." });
+    if (!["published", "scheduled"].includes(item.status)) return res.status(409).json({ error: "Only a live or scheduled course keeps separate draft changes. Use Save draft on the course itself." });
+    const { scheduleChangeReason, ...courseFields } = req.body || {};
+    const input = validateCourseInput({ ...courseFields, ...(courseFields.registrationDeadline !== undefined && courseFields.timezone === undefined ? { timezone: item.timezone || "Asia/Kolkata" } : {}) }, { partial: true });
+    if (!Object.keys(input).length) return res.status(400).json({ error: "Provide at least one course field to save." });
+    if (input.internalCostMinor !== undefined && req.admin.role !== "superadmin" && !req.admin.permissions?.includes("courses:analytics:view")) delete input.internalCostMinor;
+    const savedAt = new Date();
+    await Course.updateOne({ _id: item._id }, { $set: { draftChanges: JSON.parse(JSON.stringify(input)), draftSavedAt: savedAt, draftSavedBy: req.admin.id } });
+    await audit(req, item, "course.draft_saved", { fields: Object.keys(input) });
+    return res.json({ item: { _id: item._id, status: item.status, draftSavedAt: savedAt } });
+  } catch (error) { return sendError(error, res, next); }
+}
+export async function discardCourseDraft(req, res, next) {
+  if (!idValid(req.params.id)) return res.status(400).json({ error: "Invalid course ID." });
+  try {
+    const item = await Course.findById(req.params.id);
+    if (!item) return res.status(404).json({ error: "Course not found." });
+    await Course.updateOne({ _id: item._id }, { $set: { draftChanges: null, draftSavedAt: null, draftSavedBy: null } });
+    await audit(req, item, "course.draft_discarded");
+    return res.json({ item: { _id: item._id, draftSavedAt: null } });
   } catch (error) { return next(error); }
 }
 export async function adminGetCourse(req, res, next) {
@@ -314,6 +344,8 @@ export async function updateCourse(req, res, next) {
       if (Object.hasOwn(input, key)) update[key] = { ...(item[key]?.toObject ? item[key].toObject() : item[key] || {}), ...input[key] };
     }
     const previous = Object.fromEntries(Object.keys(update).map((key) => [key, item[key]?.toObject ? item[key].toObject() : item[key]]));
+    // Saving from the editor puts its content live, so any saved draft is used up.
+    if (req.query?.clearDraft === "1") Object.assign(item, { draftChanges: null, draftSavedAt: null, draftSavedBy: null });
     Object.assign(item, update, { updatedBy: req.admin.id }); await item.save(); await audit(req, item, "course.updated", { previous, next: update, ...(Object.hasOwn(req.body || {}, "batches") ? { reason: changeReason } : {}) });
     if (input.batches && JSON.stringify(previous.batches || []) !== JSON.stringify(item.batches.map((batch) => batch.toObject()))) {
       const oldBatches = previous.batches || [];
