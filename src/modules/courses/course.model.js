@@ -5,7 +5,7 @@ const courseSchema = new mongoose.Schema({
   slug: { type: String, required: true, trim: true, lowercase: true, maxlength: 190 },
   shortDescription: { type: String, required: true, trim: true, maxlength: 360 },
   description: { type: String, required: true, trim: true, maxlength: 15000 },
-  aboutContent: { type: String, trim: true, maxlength: 1000, default: "" },
+  aboutContent: { type: String, trim: true, maxlength: 12000, default: "" },
   highlights: { type: [String], default: [] },
   badgeType: { type: String, enum: ["", "most-purchased", "trending", "top-rated", "other"], default: "" },
   customBadgeLabel: { type: String, trim: true, maxlength: 32, default: "" },

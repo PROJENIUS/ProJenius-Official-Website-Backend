@@ -105,10 +105,10 @@ export function validateCourseInput(input, { partial = false } = {}) {
     if (value !== undefined) output[key] = value;
   }
   if (input.aboutContent !== undefined) {
-    if (typeof input.aboutContent !== "string" || input.aboutContent.length > 5000) throw new CourseValidationError("About This Course content is invalid.");
+    if (typeof input.aboutContent !== "string" || input.aboutContent.length > 12000) throw new CourseValidationError("About This Course content is invalid.");
     const safeContent = sanitizeCourseRichText(input.aboutContent);
     const plainLength = safeContent.replace(/<[^>]*>/g, "").length;
-    if (plainLength > 1000) throw new CourseValidationError("About This Course must be at most 1000 characters.");
+    if (plainLength > 3000) throw new CourseValidationError("About This Course must be at most 3000 characters.");
     output.aboutContent = safeContent;
   }
   if (input.highlights !== undefined || !partial) output.highlights = stringList(input.highlights ?? [], "Course highlight", { maxItems: 20, maxLength: 180 });
@@ -364,17 +364,17 @@ export function validateCourseForPublishing(course) {
   };
   requireText(course?.title, "Course title", 70);
   requireText(course?.category, "Course category", 30);
-  requireText(course?.shortDescription, "Short description", 160);
+  requireText(course?.shortDescription, "Short description", 250);
   requireText(course?.duration, "Course duration", 100);
   // Only what the public course page shows is required. Badge, session details,
   // prerequisites and experience level are optional.
   if (course.badgeType === "other") requireText(course.customBadgeLabel, "Custom badge label", 32);
   if (!["online", "in-person"].includes(course?.deliveryMode)) throw new CourseValidationError("Choose Online or Offline as the delivery mode before publishing.");
   if (!course?.coverImage?.mediaId && !course?.coverImage?.filename) throw new CourseValidationError("Upload a course thumbnail before publishing.");
-  if (typeof course?.aboutContent !== "string" || !course.aboutContent.replace(/<[^>]*>/g, "").trim() || course.aboutContent.replace(/<[^>]*>/g, "").length > 1000) throw new CourseValidationError("Add About This Course content (up to 1000 characters) before publishing.");
+  if (typeof course?.aboutContent !== "string" || !course.aboutContent.replace(/<[^>]*>/g, "").trim() || course.aboutContent.replace(/<[^>]*>/g, "").length > 3000) throw new CourseValidationError("Add About This Course content (up to 1000 characters) before publishing.");
   if (!Array.isArray(course?.curriculum) || !course.curriculum.some((module) => module?.title?.trim() && (module.topics?.some((topic) => topic.title?.trim()) || module.practicalActivities?.some((activity) => activity.title?.trim()) || module.lessons?.some((lesson) => lesson.title?.trim())))) throw new CourseValidationError("Add at least one module with a topic or practical activity before publishing.");
-  if (!Array.isArray(course?.learningOutcomes) || !course.learningOutcomes.some((item) => typeof item === "string" && item.trim() && item.trim().length <= 120)) throw new CourseValidationError("Add at least one learning outcome (up to 120 characters) before publishing.");
-  if (course.learningOutcomes.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 120)) throw new CourseValidationError("Each learning outcome must be at most 120 characters.");
+  if (!Array.isArray(course?.learningOutcomes) || !course.learningOutcomes.some((item) => typeof item === "string" && item.trim() && item.trim().length <= 200)) throw new CourseValidationError("Add at least one learning outcome (up to 120 characters) before publishing.");
+  if (course.learningOutcomes.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 200)) throw new CourseValidationError("Each learning outcome must be at most 200 characters.");
   if (!Number.isSafeInteger(course.priceMinor) || course.priceMinor < 0 || !Number.isSafeInteger(course.listPriceMinor) || course.listPriceMinor < course.priceMinor) throw new CourseValidationError("Enter a valid original price that is at least the offer price.");
   if (typeof course.certificate?.available !== "boolean") throw new CourseValidationError("Choose whether a certificate is given before publishing.");
   return true;
