@@ -122,7 +122,7 @@ export async function publicListCourses(req, res, next) {
       Course.find(filter).select("-internalCostMinor -createdBy -updatedBy -scheduledBy -publishedBy").sort({ publishedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
       Course.countDocuments(filter),
     ]);
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-cache"); // always re-check, so admin edits show on the next page load
     return res.json({ items: items.map(publicCourse), pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
   } catch (error) { return next(error); }
 }
@@ -135,7 +135,7 @@ export async function publicCourseDetail(req, res, next) {
   try {
     const item = await Course.findOne({ ...liveDeliveryFilter, slug: req.params.slug, status: "published", publishedAt: { $lte: new Date() } }).select("-internalCostMinor -createdBy -updatedBy -scheduledBy -publishedBy").lean();
     if (!item) return res.status(404).json({ error: "Course not found." });
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-cache"); // always re-check, so admin edits show on the next page load
     const value = publicCourse(item);
     const eligible = { ...liveDeliveryFilter, status: "published", publishedAt: { $lte: new Date() } };
     let related = [];
@@ -599,7 +599,7 @@ export async function listCourseEnrollments(req, res, next) {
     }
     if (req.query.courseId) { if (!idValid(req.query.courseId)) return res.status(400).json({ error: "Invalid course ID." }); filter.courseId = req.query.courseId; }
     if (req.query.search) {
-      if (typeof req.query.search !== "string" || req.query.search.length > 120) return res.status(400).json({ error: "Enrolment search is invalid." });
+      if (typeof req.query.search !== "string" || req.query.search.length > 120) return res.status(400).json({ error: "Enrollment search is invalid." });
       const match = new RegExp(escapeRegex(req.query.search.trim()), "i");
       filter.$or = [{ reference: match }, { "student.email": match }, { "student.name": match }];
     }
@@ -709,7 +709,7 @@ export async function courseAnalytics(req, res, next) {
       courses: { total: Object.values(counts).reduce((a, b) => a + b, 0), draft: counts.draft || 0, scheduled: counts.scheduled || 0, published: counts.published || 0, unpublished: counts.unpublished || 0, archived: counts.archived || 0 },
       enrolments: { total: Object.values(enrollmentMap).reduce((a, b) => a + b, 0), enrolled: enrollmentMap.enrolled || 0, pending: enrollmentMap.pending_payment || 0, failed: enrollmentMap.payment_failed || 0 },
       payments: { captured: p.capturedCount || 0, pending: (txMap.created || 0) + (txMap.pending || 0) + (txMap.authorized || 0), failed: (txMap.failed || 0) + (txMap.cancelled || 0), grossCapturedMinor: grossMinor, refundedMinor: refundMinor, refundAdjustedMinor: grossMinor - refundMinor, gatewayFeesMinor: fees, estimatedNetAfterReportedFeesMinor: grossMinor - refundMinor - fees, gatewayFeeCoverage: fees ? "Fees reported by the payment provider for captured transactions." : "Provider fee data is not available; no fee estimate has been invented." },
-      dateRange: range ? { from: range.$gte || null, to: range.$lte || null, basis: "Enrolment creation and payment order creation dates; course lifecycle counts are all-time." } : null,
+      dateRange: range ? { from: range.$gte || null, to: range.$lte || null, basis: "Enrollment creation and payment order creation dates; course lifecycle counts are all-time." } : null,
       courseWise: courseWise.map((row) => ({ ...row, refundAdjustedMinor: row.grossMinor - row.refundedMinor, estimatedNetAfterReportedFeesMinor: row.grossMinor - row.refundedMinor - row.gatewayFeeMinor, paymentSuccessRate: row.paymentAttempts ? Math.round(row.capturedPayments / row.paymentAttempts * 10000) / 100 : 0, estimatedContributionMinor: Number.isSafeInteger(row.internalCostMinor) ? row.grossMinor - row.refundedMinor - row.gatewayFeeMinor - row.internalCostMinor : null })),
     } });
   } catch (error) { return next(error); }
@@ -735,7 +735,7 @@ export async function listCourseRefunds(req, res, next) {
   } catch (error) { return next(error); }
 }
 export async function downloadCourseReceipt(req, res, next) {
-  if (!idValid(req.params.id)) return res.status(400).json({ error: "Invalid enrolment ID." });
+  if (!idValid(req.params.id)) return res.status(400).json({ error: "Invalid enrollment ID." });
   try {
     const enrollment = await CourseEnrollment.findById(req.params.id).lean();
     if (!enrollment || enrollment.status !== "enrolled") return res.status(404).json({ error: "A verified course receipt was not found." });

@@ -66,7 +66,7 @@ async function savedOrder() {
 export async function publicHomeHighlights(_req, res, next) {
   try {
     const [articles, saved] = await Promise.all([homeArticles(), savedOrder()]);
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-cache");
     return res.json({
       layout: arrangeHomeRow(articles, saved.order),
       items: articles.map((article) => ({ ...serializePublicArticle(article), key: articleKey(article) })),

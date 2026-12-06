@@ -338,7 +338,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
         "Team ProJenius",
       ].filter((line) => line !== false && line !== undefined).join("\n"),
       html: paymentEmailHtml({
-        eyebrow: "PROJENIUS · ENROLMENT",
+        eyebrow: "PROJENIUS · ENROLLMENT",
         title: "Thank you for enrolling!",
         greeting: greetingFor(details.student.name),
         intro: [`We have received your payment for ${details.courseTitle}.`, "Our team will call you with your batch details and the next steps."],
@@ -356,7 +356,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
     const panel = adminPanelUrl(details.reference, "/courses");
     const adminMessage = {
       from: `"ProJenius" <${configuredSender}>`, to: adminRecipient, replyTo: details.student.email,
-      subject: `New enrolment: ${details.student.name} — ${details.courseTitle} (${amountText})`,
+      subject: `New enrollment: ${details.student.name} — ${details.courseTitle} (${amountText})`,
       text: [
         "A customer has enrolled and paid. Every detail is in the attached receipt PDF.",
         "",
@@ -367,7 +367,7 @@ export async function sendCourseNotificationEmails(details, channels = { custome
         `Admin login: ${panel}`,
       ].filter((line) => line !== false && line !== undefined).join("\n"),
       html: paymentEmailHtml({
-        eyebrow: "PROJENIUS ADMIN · NEW ENROLMENT",
+        eyebrow: "PROJENIUS ADMIN · NEW ENROLLMENT",
         title: `${details.student.name} enrolled in ${details.courseTitle}`,
         intro: ["A customer has enrolled and paid. Please call the student to share the batch details."],
         rows: [["Student", details.student.name], ["Phone", details.student.phone]],

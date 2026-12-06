@@ -144,7 +144,7 @@ export async function listCourseCommonFaqs(_req, res, next) {
       .lean();
 
     return res
-      .set("Cache-Control", "public, max-age=60")
+      .set("Cache-Control", "no-cache")
       .json({ items });
   } catch (error) {
     return next(error);

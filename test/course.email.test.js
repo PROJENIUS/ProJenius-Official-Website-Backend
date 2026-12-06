@@ -47,7 +47,7 @@ test("course email outcomes are separate and PDF is attached while delivery is s
     assert.doesNotMatch(messages[0].text, /joining link|access code|venue/i);
     assert.match(messages[0].subject, /Congratulations! You're enrolled in Synthetic Course/);
     assert.match(messages[0].html, /Synthetic Course/);
-    assert.match(messages[1].subject, /New enrolment: Synthetic Student/);
+    assert.match(messages[1].subject, /New enrollment: Synthetic Student/);
     assert.match(messages[1].html, /official-admin\.projenius\.in/);
     assert.match(messages[1].text, /Admin login: https:\/\//);
   } finally {

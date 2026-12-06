@@ -134,7 +134,7 @@ export async function adminDashboard(req, res, next) {
       ...failedEmails.map((item) => ({ kind: "email", title: `Email failed: ${item.enquiryType} enquiry`, who: who(item), reference: item.referenceNumber, at: item.createdAt })),
       ...newGuidance.map((item) => ({ kind: "guidance", title: "New career guidance call booked", who: item.student?.name || "Student", reference: item.reference, at: item.paidAt })),
       ...newJobs.map((item) => ({ kind: "career", title: "New career application", who: who(item), reference: item.referenceNumber, at: item.createdAt })),
-      ...recentEnrolments.filter((item) => item.status === "enrolled" && new Date(item.paidAt) > clearedAt).slice(0, 4).map((item) => ({ kind: "enrolment", title: "New paid enrolment", who: item.student?.name || "Student", reference: item.reference, at: item.paidAt })),
+      ...recentEnrolments.filter((item) => item.status === "enrolled" && new Date(item.paidAt) > clearedAt).slice(0, 4).map((item) => ({ kind: "enrolment", title: "New paid enrollment", who: item.student?.name || "Student", reference: item.reference, at: item.paidAt })),
     ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 8);
 
     res.set("Cache-Control", "no-store");

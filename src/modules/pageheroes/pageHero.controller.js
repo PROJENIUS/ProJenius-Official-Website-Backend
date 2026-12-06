@@ -155,7 +155,7 @@ export async function getPublicPageHero(req, res, next) {
   try {
     if (!pageHeroSchema(req.params.key)) return res.status(404).json({ error: "Page hero not found." });
     const document = await PageHero.findOne({ key: req.params.key }).lean();
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-cache");
     return res.json({ item: document ? { revision: document.revision, values: toPublic(document.values) } : null });
   } catch (error) {
     return next(error);

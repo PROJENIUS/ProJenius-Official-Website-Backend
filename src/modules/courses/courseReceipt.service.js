@@ -22,7 +22,7 @@ export function generateCourseReceipt(details, options) {
   const student = details.student || {};
   return generatePaymentReceiptPdf({
     title: "COURSE PAYMENT RECEIPT",
-    referenceLabel: "ENROLMENT REFERENCE",
+    referenceLabel: "ENROLLMENT REFERENCE",
     reference: details.reference,
     amount: formatRupees(details.amountMinor),
     intro: "Thank you for enrolling with ProJenius. This receipt confirms your course payment.",
@@ -57,7 +57,7 @@ export function generateCourseInvoice(details, options) {
     billTo: { name: student.name, email: student.email, phone: student.phone },
     items: [{
       title: details.courseTitle,
-      description: `Course enrolment · Enrolment ${details.reference}`,
+      description: `Course enrollment · Enrollment ${details.reference}`,
       qty: "1 Seat",
       amountMinor: details.amountMinor,
     }],

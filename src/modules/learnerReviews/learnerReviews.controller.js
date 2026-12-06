@@ -69,7 +69,7 @@ const validId = (id) => typeof id === "string" && mongoose.isValidObjectId(id) &
 export async function listPublicReviews(_req, res, next) {
   try {
     const items = await LearnerReview.find({ published: true }).sort({ order: 1, createdAt: -1 }).limit(MAX_PUBLIC).lean();
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-cache");
     return res.json({ items: items.map(publicShape) });
   } catch (error) { return next(error); }
 }

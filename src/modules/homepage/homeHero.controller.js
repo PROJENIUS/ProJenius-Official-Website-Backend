@@ -161,7 +161,7 @@ export async function getPublicHero(_req, res, next) {
   try {
     const document = await HomeHero.findOne({ key: HERO_KEY }).lean();
     const slides = (document?.slides || []).filter((slide) => slide.isVisible);
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-cache");
     // Fewer than three visible slides cannot happen through the editor; the
     // website then keeps its built-in slides.
     if (slides.length < HERO_RULES.slides.min) return res.json({ item: null });
